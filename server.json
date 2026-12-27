@@ -3,7 +3,7 @@
   "name": "io.github.d4jl/quizlet-mcp",
   "title": "Quizlet (Unofficial)",
   "description": "Unofficial MCP server for Quizlet flashcard sets, folders, classes and study tools",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://github.com/d4jl/quizlet-mcp",
   "repository": {
     "url": "https://github.com/d4jl/quizlet-mcp",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "@d4jl/quizlet-mcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "transport": {
         "type": "stdio"
       },
