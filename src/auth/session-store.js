@@ -161,21 +161,78 @@ async function renameWithRetry(from, to) {
 }
 
 const KEYRING_LINUX_OPTIONS = Object.freeze({ linux: Object.freeze({ store: "secret-service" }) });
+// Windows Credential Manager rejects passwords longer than 1280 UTF-16 code units (2560 bytes).
+// A full Quizlet cookie header can exceed that, so larger sessions are split across several entries.
+const KEYRING_CHUNK_CHARS = 1000;
+const KEYRING_MANIFEST_VERSION = 2;
+
+/**
+ * Split a string into pieces of at most `maxChars` UTF-16 code units without cutting surrogate pairs.
+ * @param {string} value
+ * @param {number} [maxChars]
+ * @returns {string[]}
+ */
+export function splitKeyringPayload(value, maxChars = KEYRING_CHUNK_CHARS) {
+  if (!Number.isInteger(maxChars) || maxChars < 2) throw new RangeError("maxChars must be an integer of at least 2");
+  /** @type {string[]} */
+  const chunks = [];
+  let start = 0;
+  while (start < value.length) {
+    let end = Math.min(value.length, start + maxChars);
+    if (end < value.length) {
+      const code = value.charCodeAt(end - 1);
+      if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+    }
+    chunks.push(value.slice(start, end));
+    start = end;
+  }
+  return chunks;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {{ generation: string, chunks: number } | null}
+ */
+function parseKeyringManifest(value) {
+  if (!isPlainObject(value)) return null;
+  const record = /** @type {Record<string, unknown>} */ (value);
+  if (record.v !== KEYRING_MANIFEST_VERSION) return null;
+  if (typeof record.generation !== "string" || !/^[0-9a-f][0-9a-f-]{7,63}$/i.test(record.generation)) return null;
+  if (!Number.isInteger(record.chunks) || Number(record.chunks) < 1 || Number(record.chunks) > 1024) return null;
+  return { generation: record.generation, chunks: Number(record.chunks) };
+}
 
 /**
  * OS keyring-backed session store (`@napi-rs/keyring`, lazy-loaded).
+ * Sessions that fit in one password are stored as a single `session` entry (the original format).
+ * Larger sessions are split into 1000-character chunks at `session:<generation>:<index>` entries with
+ * a small `{ v: 2, generation, chunks }` manifest in `session`, so Windows' 1280-character limit is respected.
  * @implements {SessionStore}
  */
 export class KeyringSessionStore {
   backend = "keyring";
 
-  /** @param {{ service?: string, account?: string }} [options] */
-  constructor({ service = "quizlet-mcp", account = "session" } = {}) {
+  /**
+   * @param {{ service?: string, account?: string, openEntry?: (account: string) => Promise<any> | any }} [options]
+   */
+  constructor({ service = "quizlet-mcp", account = "session", openEntry } = {}) {
     this.service = service;
     this.account = account;
+    this.openEntry = typeof openEntry === "function" ? openEntry : null;
   }
 
-  async #entry() {
+  /** @param {string} account */
+  async #entryFor(account) {
+    if (this.openEntry) {
+      try {
+        return await this.openEntry(account);
+      } catch (error) {
+        throw new QuizletError(`Failed to open OS keyring entry: ${errorMessage(error)}`, {
+          code: ErrorCode.INTERNAL,
+          cause: error,
+        });
+      }
+    }
     let mod;
     try {
       mod = await import("@napi-rs/keyring");
@@ -192,7 +249,7 @@ export class KeyringSessionStore {
       });
     }
     try {
-      return new AsyncEntry(this.service, this.account, KEYRING_LINUX_OPTIONS);
+      return new AsyncEntry(this.service, account, KEYRING_LINUX_OPTIONS);
     } catch (error) {
       throw new QuizletError(`Failed to open OS keyring entry: ${errorMessage(error)}`, {
         code: ErrorCode.INTERNAL,
@@ -201,9 +258,45 @@ export class KeyringSessionStore {
     }
   }
 
+  /** @param {string} generation @param {number} index */
+  #chunkAccount(generation, index) {
+    return `${this.account}:${generation}:${index}`;
+  }
+
+  /** @returns {Promise<{ generation: string, chunks: number } | null>} */
+  async #currentManifest() {
+    try {
+      const entry = await this.#entryFor(this.account);
+      const raw = await entry.getPassword();
+      if (typeof raw !== "string" || raw === "") return null;
+      return parseKeyringManifest(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+  }
+
+  /** @param {{ generation: string, chunks: number }} manifest @param {boolean} [strict] */
+  async #deleteChunks(manifest, strict = false) {
+    let firstError = null;
+    for (let index = 0; index < manifest.chunks; index += 1) {
+      try {
+        const entry = await this.#entryFor(this.#chunkAccount(manifest.generation, index));
+        const remove = entry.deletePassword ?? entry.deleteCredential;
+        if (typeof remove === "function") {
+          const removed = await remove.call(entry);
+          void removed;
+        }
+      } catch (error) {
+        if (isNotFoundError(error)) continue;
+        if (strict && !firstError) firstError = error;
+      }
+    }
+    if (firstError) throw firstError;
+  }
+
   /** @returns {Promise<Session | null>} */
   async get() {
-    const entry = await this.#entry();
+    const entry = await this.#entryFor(this.account);
     let raw;
     try {
       raw = await entry.getPassword();
@@ -215,9 +308,36 @@ export class KeyringSessionStore {
       });
     }
     if (raw === null || raw === undefined || raw === "") return null;
+    let parsed;
     try {
-      const parsed = JSON.parse(raw);
+      parsed = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+    const manifest = parseKeyringManifest(parsed);
+    if (!manifest) {
       return /** @type {Session | null} */ (isPlainObject(parsed) ? parsed : null);
+    }
+    /** @type {string[]} */
+    const parts = [];
+    for (let index = 0; index < manifest.chunks; index += 1) {
+      const chunkEntry = await this.#entryFor(this.#chunkAccount(manifest.generation, index));
+      let part;
+      try {
+        part = await chunkEntry.getPassword();
+      } catch (error) {
+        if (isNotFoundError(error)) return null;
+        throw new QuizletError(`Failed to read session from OS keyring: ${errorMessage(error)}`, {
+          code: ErrorCode.INTERNAL,
+          cause: error,
+        });
+      }
+      if (typeof part !== "string") return null;
+      parts.push(part);
+    }
+    try {
+      const joined = JSON.parse(parts.join(""));
+      return /** @type {Session | null} */ (isPlainObject(joined) ? joined : null);
     } catch {
       return null;
     }
@@ -225,19 +345,49 @@ export class KeyringSessionStore {
 
   /** @param {Session} session */
   async set(session) {
-    const entry = await this.#entry();
+    const serialized = JSON.stringify(session);
+    const previous = await this.#currentManifest();
+    if (serialized.length <= KEYRING_CHUNK_CHARS) {
+      try {
+        const entry = await this.#entryFor(this.account);
+        await entry.setPassword(serialized);
+      } catch (error) {
+        throw new QuizletError(`Failed to save session to OS keyring: ${errorMessage(error)}`, {
+          code: ErrorCode.INTERNAL,
+          cause: error,
+        });
+      }
+      if (previous) await this.#deleteChunks(previous).catch(() => {});
+      return;
+    }
+
+    const parts = splitKeyringPayload(serialized);
+    const manifest = { v: KEYRING_MANIFEST_VERSION, generation: randomUUID(), chunks: parts.length };
+    let written = 0;
     try {
-      await entry.setPassword(JSON.stringify(session));
+      for (const part of parts) {
+        const chunkEntry = await this.#entryFor(this.#chunkAccount(manifest.generation, written));
+        await chunkEntry.setPassword(part);
+        written += 1;
+      }
+      const entry = await this.#entryFor(this.account);
+      await entry.setPassword(JSON.stringify(manifest));
     } catch (error) {
+      // Remove any chunks written for the failed save; the previous manifest and chunks stay untouched.
+      if (written > 0) {
+        await this.#deleteChunks({ generation: manifest.generation, chunks: written }).catch(() => {});
+      }
       throw new QuizletError(`Failed to save session to OS keyring: ${errorMessage(error)}`, {
         code: ErrorCode.INTERNAL,
         cause: error,
       });
     }
+    if (previous) await this.#deleteChunks(previous).catch(() => {});
   }
 
   async clear() {
-    const entry = await this.#entry();
+    const previous = await this.#currentManifest();
+    const entry = await this.#entryFor(this.account);
     try {
       const remove = entry.deletePassword ?? entry.deleteCredential;
       if (typeof remove === "function") {
@@ -246,11 +396,48 @@ export class KeyringSessionStore {
         void removed;
       }
     } catch (error) {
-      if (isNotFoundError(error)) return;
-      throw new QuizletError(`Failed to clear session from OS keyring: ${errorMessage(error)}`, {
-        code: ErrorCode.INTERNAL,
-        cause: error,
-      });
+      if (!isNotFoundError(error)) {
+        throw new QuizletError(`Failed to clear session from OS keyring: ${errorMessage(error)}`, {
+          code: ErrorCode.INTERNAL,
+          cause: error,
+        });
+      }
+    }
+    if (previous) {
+      try {
+        await this.#deleteChunks(previous, true);
+      } catch (error) {
+        throw new QuizletError(`Failed to clear session from OS keyring: ${errorMessage(error)}`, {
+          code: ErrorCode.INTERNAL,
+          cause: error,
+        });
+      }
+    }
+    if (!this.openEntry) await this.#sweepOrphanChunks();
+  }
+
+  /** Best-effort removal of chunk entries left behind without a manifest (for example by an older logout). */
+  async #sweepOrphanChunks() {
+    try {
+      const mod = await import("@napi-rs/keyring");
+      const find = mod?.findCredentialsAsync ?? mod?.default?.findCredentialsAsync;
+      const AsyncEntry = mod?.AsyncEntry ?? mod?.default?.AsyncEntry;
+      if (typeof find !== "function" || typeof AsyncEntry !== "function") return;
+      const credentials = await find(this.service);
+      const chunkPattern = new RegExp(`^${this.account.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:[^:]+:\\d+$`);
+      for (const credential of Array.isArray(credentials) ? credentials : []) {
+        const account = credential?.account;
+        if (typeof account !== "string" || !chunkPattern.test(account)) continue;
+        try {
+          const entry = new AsyncEntry(this.service, account, KEYRING_LINUX_OPTIONS);
+          const remove = entry.deletePassword ?? entry.deleteCredential;
+          if (typeof remove === "function") await remove.call(entry);
+        } catch {
+          // Best effort; logout reports errors for the manifest and its own chunks above.
+        }
+      }
+    } catch {
+      // Best effort only.
     }
   }
 }

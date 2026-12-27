@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "quizlet-mcp",
   "display_name": "Quizlet MCP",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Unofficial MCP server for Quizlet flashcard sets, folders, classes, and study tools.",
   "long_description": "Unofficial MCP server and CLI for Quizlet. It runs locally on your machine and acts on Quizlet through a browser session you create yourself by signing in to your own account; no password is stored.\n\nYour agent can list, search, create, copy, and edit sets and cards, manage images, folders, classes, and schools, and run local study sessions. Sign in with the `auth_login` tool, which opens a dedicated Chrome window, or with the in-chat `open_login` view in clients that support MCP Apps.\n\nNot affiliated with, sponsored by, or endorsed by Quizlet, Inc. Use your own account and comply with Quizlet's Terms of Service and your school's academic-integrity policy.",
   "author": {

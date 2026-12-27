@@ -10,6 +10,7 @@ import {
   MemorySessionStore,
   createSessionStore,
   isKeyringAvailable,
+  splitKeyringPayload,
 } from "../../src/auth/session-store.js";
 import {
   CdpConnection,
@@ -183,6 +184,103 @@ test("createSessionStore picks a backend without reading or writing stored sessi
   }
 
   assert.equal(new KeyringSessionStore().backend, "keyring");
+});
+
+class FakeKeyring {
+  constructor({ maxChars = 1280 } = {}) {
+    this.maxChars = maxChars;
+    this.entries = new Map();
+    this.reject = null;
+  }
+
+  open(account) {
+    const keyring = this;
+    return {
+      async getPassword() {
+        return keyring.entries.has(account) ? keyring.entries.get(account) : null;
+      },
+      async setPassword(value) {
+        if (keyring.reject && keyring.reject(account, value)) throw new Error("simulated keyring write failure");
+        if (value.length > keyring.maxChars) {
+          throw new Error(
+            `Value of 'password encoded as UTF-16' is longer than the platform limit of ${keyring.maxChars * 2} chars`,
+          );
+        }
+        keyring.entries.set(account, value);
+      },
+      async deletePassword() {
+        return keyring.entries.delete(account);
+      },
+    };
+  }
+}
+
+test("splitKeyringPayload respects the chunk size and keeps surrogate pairs together", () => {
+  const text = `${"a".repeat(9)}${"😀".repeat(3)}${"b".repeat(30)}`;
+  const chunks = splitKeyringPayload(text, 10);
+  assert.ok(chunks.length >= 5);
+  assert.ok(chunks.every((chunk) => chunk.length <= 10));
+  assert.equal(chunks.join(""), text);
+  assert.ok(chunks.every((chunk) => !/[\uD800-\uDBFF]$/.test(chunk)));
+});
+
+test("KeyringSessionStore splits sessions that exceed the platform password limit", async () => {
+  const fake = new FakeKeyring();
+  const store = new KeyringSessionStore({ openEntry: (account) => fake.open(account) });
+  const cookie = Array.from({ length: 60 }, (_, i) => `c${i}=${"x".repeat(120)}`).join("; ");
+  const session = sampleSession({ cookie, securityToken: "tok" });
+  assert.ok(JSON.stringify(session).length > 5000);
+
+  await store.set(session);
+  assert.ok([...fake.entries.values()].every((value) => value.length <= 1280));
+  const manifest = JSON.parse(fake.entries.get("session"));
+  assert.equal(manifest.v, 2);
+  assert.ok(manifest.chunks >= 5);
+  assert.deepEqual(await store.get(), session);
+
+  // Replacing a chunked session with a small one returns to the single-entry format and removes chunks.
+  const small = sampleSession({ securityToken: "small" });
+  await store.set(small);
+  assert.deepEqual([...fake.entries.keys()], ["session"]);
+  assert.deepEqual(await store.get(), small);
+
+  // A chunked session can replace a small one, and clear removes the manifest and every chunk.
+  await store.set(session);
+  assert.ok(fake.entries.size > 1);
+  await store.clear();
+  assert.equal(fake.entries.size, 0);
+  assert.equal(await store.get(), null);
+});
+
+test("KeyringSessionStore keeps the previous session when a chunk write fails and tolerates legacy entries", async () => {
+  const fake = new FakeKeyring();
+  const store = new KeyringSessionStore({ openEntry: (account) => fake.open(account) });
+  const first = sampleSession({ securityToken: "first" });
+  await store.set(first);
+  assert.deepEqual(await store.get(), first);
+
+  let chunkWrites = 0;
+  fake.reject = (account) => {
+    if (!account.startsWith("session:")) return false;
+    chunkWrites += 1;
+    return chunkWrites === 3;
+  };
+  const big = sampleSession({ cookie: `qltj=${"y".repeat(7000)}`, securityToken: "big" });
+  await assert.rejects(store.set(big), /Failed to save session to OS keyring: simulated keyring write failure/);
+  assert.deepEqual(await store.get(), first);
+  assert.deepEqual([...fake.entries.keys()], ["session"]);
+
+  // Legacy single-entry sessions written by older versions remain readable.
+  fake.reject = null;
+  fake.entries.set("session", JSON.stringify(big));
+  assert.deepEqual(await store.get(), big);
+
+  // A missing chunk reads as no session instead of returning a partial value.
+  await store.set(first);
+  await store.set(big);
+  const manifest = JSON.parse(fake.entries.get("session"));
+  fake.entries.delete(`session:${manifest.generation}:1`);
+  assert.equal(await store.get(), null);
 });
 
 // ---------------------------------------------------------------------------
