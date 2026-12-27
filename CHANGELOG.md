@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-27
+
+### Fixed
+
+- Sign-in no longer fails when the session is too large for one OS keyring entry (`Failed to save session to OS keyring: ... longer than the platform limit of 2560 chars` on Windows). The full Quizlet cookie header can exceed Windows Credential Manager's 1280-character password limit, so larger sessions are now split across several entries (`session:<generation>:<index>`) with a small manifest in `session`. Existing single-entry sessions remain readable; logout clears the manifest, every chunk and any orphaned chunks.
+
 ## [0.1.2] - 2026-12-27
 
 ### Added
@@ -71,7 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `logout` works offline without Chrome and removes the dedicated Chrome profile; failed or timed-out sign-ins leave the previously saved session untouched.
 - Fixed pre-release bugs in the authentication flow that broke `logout`.
 
-[Unreleased]: https://github.com/d4jl/quizlet-mcp/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/d4jl/quizlet-mcp/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.3
 [0.1.2]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.2
 [0.1.1]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.1
 [0.1.0]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.0
