@@ -23,6 +23,7 @@
     "lint": "oxlint src test bin scripts",
     "format": "prettier --check \"src/**/*.js\" \"test/**/*.js\" \"bin/**/*.js\" \"scripts/**/*.js\"",
     "format:fix": "prettier --write \"src/**/*.js\" \"test/**/*.js\" \"bin/**/*.js\" \"scripts/**/*.js\"",
+    "build:mcpb": "node scripts/build-mcpb.js",
     "contract": "node scripts/update-tool-contract.js",
     "verify-live": "node scripts/verify-live.js"
   },

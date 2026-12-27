@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- MCP Bundle (`.mcpb`) packaging for Claude Desktop: `mcpb/manifest.json`, `npm run build:mcpb` (`scripts/build-mcpb.js`), a bundle handshake check (`scripts/check-mcpb.js`), and an `MCP Bundle` workflow that builds `quizlet-mcp.mcpb` and attaches it to each published GitHub release. The README documents the one-click Claude Desktop install.
+
 ## [0.1.1] - 2026-12-27
 
 ### Changed
