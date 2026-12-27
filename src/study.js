@@ -255,7 +255,7 @@ export class StudyStore {
     });
   }
 
-  /** @param {(session: any) => any} fn */
+  /** @param {() => any} fn */
   #exclusive(fn) {
     const run = () => fn();
     const result = this.queue.then(run, run);
