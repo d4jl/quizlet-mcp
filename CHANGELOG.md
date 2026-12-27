@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-27
+
 ### Added
 
 - MCP Bundle (`.mcpb`) packaging for Claude Desktop: `mcpb/manifest.json`, `npm run build:mcpb` (`scripts/build-mcpb.js`), a bundle handshake check (`scripts/check-mcpb.js`), and an `MCP Bundle` workflow that builds `quizlet-mcp.mcpb` and attaches it to each published GitHub release. The README documents the one-click Claude Desktop install.
+
+### Fixed
+
+- The sign-in Chrome window no longer reports `navigator.webdriver === true`. Recent Chrome versions treat the ephemeral `--remote-debugging-port=0` flag as automation, which made Cloudflare's challenge loop on `quizlet.com` and blocked `auth_login` / `open_login` sign-in. The sign-in window now passes `--disable-blink-features=AutomationControlled`, so a human can sign in normally; Quizlet's own 2FA and captcha challenges still apply.
 
 ## [0.1.1] - 2026-12-27
 
@@ -65,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `logout` works offline without Chrome and removes the dedicated Chrome profile; failed or timed-out sign-ins leave the previously saved session untouched.
 - Fixed pre-release bugs in the authentication flow that broke `logout`.
 
-[Unreleased]: https://github.com/d4jl/quizlet-mcp/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/d4jl/quizlet-mcp/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.2
 [0.1.1]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.1
 [0.1.0]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.0

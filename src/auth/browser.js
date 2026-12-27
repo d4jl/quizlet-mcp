@@ -148,6 +148,21 @@ export function isProcessAlive(pid) {
 }
 
 /**
+ * Flags for the dedicated sign-in window. Recent Chrome versions (155+) treat an ephemeral
+ * `--remote-debugging-port=0` as automation and expose `navigator.webdriver === true`, which makes
+ * Cloudflare's challenge loop forever and blocks sign-in. Disabling the AutomationControlled Blink
+ * feature keeps `navigator.webdriver` false for the human signing in; the captcha itself is still
+ * shown and solved normally when Quizlet challenges the session.
+ */
+export const CHROME_SIGN_IN_FLAGS = Object.freeze([
+  "--remote-debugging-port=0",
+  "--disable-blink-features=AutomationControlled",
+  "--no-first-run",
+  "--no-default-browser-check",
+  "--new-window",
+]);
+
+/**
  * Launch a headed Chrome with a dedicated profile and an ephemeral DevTools port.
  * @param {{ chromePath: string, profileDir: string, url: string, env?: NodeJS.ProcessEnv }} options
  * @returns {Promise<{ pid: number | undefined, port: number, wsPath: string }>}
@@ -176,18 +191,12 @@ export async function launchChrome({ chromePath, profileDir, url, env = process.
 
   let child;
   try {
-    child = spawn(
-      chromePath,
-      [
-        `--user-data-dir=${profileDir}`,
-        "--remote-debugging-port=0",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--new-window",
-        url,
-      ],
-      { detached: true, stdio: "ignore", env, windowsHide: false },
-    );
+    child = spawn(chromePath, [`--user-data-dir=${profileDir}`, ...CHROME_SIGN_IN_FLAGS, url], {
+      detached: true,
+      stdio: "ignore",
+      env,
+      windowsHide: false,
+    });
   } catch (error) {
     throw new QuizletError(`Chrome could not be started: ${error?.message || error}`, {
       code: ErrorCode.BROWSER_UNAVAILABLE,
