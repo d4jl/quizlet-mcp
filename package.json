@@ -1,6 +1,6 @@
 {
   "name": "@d4jl/quizlet-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Unofficial MCP server and CLI for Quizlet flashcard sets, folders, classes, and study tools.",
   "type": "module",
   "license": "Apache-2.0",

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-27
+
+### Changed
+
+- Refreshed the README: the full tool reference now sits directly below the intro, install badges add one-click installs for Cursor and VS Code, per-client setup sections cover Claude Desktop, Codex, Claude Code, Cursor and VS Code, and troubleshooting and FAQ are collapsible.
+- Upgraded development dependencies to TypeScript 7.1.2 and `@types/node` 26.6.12.
+
+### Fixed
+
+- Typed the `StudySessionStore.#exclusive` callback as a zero-argument function so `npm run typecheck` passes with TypeScript 7 (type-only change; no runtime impact).
+
 ## [0.1.0] - 2026-12-27
 
 ### Added
@@ -50,5 +61,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `logout` works offline without Chrome and removes the dedicated Chrome profile; failed or timed-out sign-ins leave the previously saved session untouched.
 - Fixed pre-release bugs in the authentication flow that broke `logout`.
 
-[Unreleased]: https://github.com/d4jl/quizlet-mcp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/d4jl/quizlet-mcp/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.1
 [0.1.0]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.0
