@@ -1,0 +1,173 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [22, 24]
+        include:
+          - os: ubuntu-latest
+            node: 26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js ${{ matrix.node }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Pack (dry run)
+        run: npm pack --dry-run
+
+      - name: Pack and install smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work" || true' EXIT
+          pack_dir="$work/pack"
+          app_dir="$work/app"
+          mkdir -p "$pack_dir" "$app_dir"
+
+          npm pack --pack-destination "$pack_dir" >/dev/null
+          tarballs=("$pack_dir"/*.tgz)
+          tarball="${tarballs[0]}"
+          echo "Packed $tarball"
+
+          cd "$app_dir"
+          npm init --yes >/dev/null
+          npm install --no-audit --no-fund "$tarball"
+
+          # The CLI bin must be linked by npm and start from the installed package.
+          npx --no-install quizlet --help
+
+          # Basic stdio initialize handshake against node_modules/.bin/quizlet-mcp.
+          # Mock mode keeps this offline: no Quizlet account, browser or keyring.
+          node --input-type=module <<'JS'
+          import { spawn } from "node:child_process";
+          import fs from "node:fs";
+          import os from "node:os";
+          import path from "node:path";
+
+          const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "quizlet-mcp-smoke-"));
+          const binName = process.platform === "win32" ? "quizlet-mcp.cmd" : "quizlet-mcp";
+          const binPath = path.resolve("node_modules", ".bin", binName);
+          const child = spawn(binPath, [], {
+            env: {
+              ...process.env,
+              QUIZLET_MOCK: "1",
+              QUIZLET_DATA_DIR: dataDir,
+              QUIZLET_SESSION_STORAGE: "file",
+            },
+            stdio: ["pipe", "pipe", "pipe"],
+            shell: process.platform === "win32",
+            windowsHide: true,
+          });
+
+          let buffer = "";
+          let stderr = "";
+          let finished = false;
+          const timer = setTimeout(() => {
+            finish(new Error(`timed out waiting for the initialize response. stderr: ${stderr}`));
+          }, 30000);
+
+          function finish(error, result) {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            child.kill();
+            try {
+              fs.rmSync(dataDir, { recursive: true, force: true });
+            } catch {
+              // Best-effort cleanup only.
+            }
+            if (error) {
+              console.error(`MCP smoke test failed: ${error.message}`);
+              process.exit(1);
+            }
+            console.log(
+              `MCP initialize OK: ${result.serverInfo.name} ${result.serverInfo.version} (protocol ${result.protocolVersion})`,
+            );
+            process.exit(0);
+          }
+
+          child.on("error", (error) => finish(error));
+          child.on("exit", (code) => {
+            finish(new Error(`server exited before responding (code ${code}). stderr: ${stderr}`));
+          });
+          child.stderr.setEncoding("utf8");
+          child.stderr.on("data", (chunk) => {
+            stderr += chunk;
+          });
+          child.stdout.setEncoding("utf8");
+          child.stdout.on("data", (chunk) => {
+            buffer += chunk;
+            let newline;
+            while ((newline = buffer.indexOf("\n")) !== -1) {
+              const line = buffer.slice(0, newline).trim();
+              buffer = buffer.slice(newline + 1);
+              if (!line) continue;
+              let message;
+              try {
+                message = JSON.parse(line);
+              } catch {
+                continue;
+              }
+              if (message.id !== 1) continue;
+              if (message.error) {
+                finish(new Error(`initialize returned an error: ${JSON.stringify(message.error)}`));
+                return;
+              }
+              const result = message.result ?? {};
+              if (!result.protocolVersion || !result.serverInfo?.name) {
+                finish(new Error(`unexpected initialize result: ${line}`));
+                return;
+              }
+              child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
+              finish(null, result);
+              return;
+            }
+          });
+
+          child.stdin.write(`${JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: "2025-03-26",
+              capabilities: {},
+              clientInfo: { name: "ci-smoke", version: "1.0.0" },
+            },
+          })}\n`);
+          JS

@@ -1,0 +1,13 @@
+Quizlet MCP
+Copyright 2026 d4jl
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Unofficial; not affiliated with, sponsored by, or endorsed by Quizlet, Inc.
+Quizlet is a trademark of Quizlet, Inc.
+
+Third-party software:
+
+@modelcontextprotocol/ext-apps (https://github.com/modelcontextprotocol/ext-apps), Apache License 2.0
+(see its LICENSE for MIT-licensed portions), is a runtime dependency. Its prebuilt client bundle
+(app-with-deps) is inlined at runtime into the in-chat sign-in view page served by the MCP server.

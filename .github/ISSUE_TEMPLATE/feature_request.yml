@@ -1,0 +1,63 @@
+name: Feature request
+description: Suggest an improvement or a new Quizlet workflow for quizlet-mcp.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing an idea. Please describe the problem you want to solve before the specific solution.
+
+        Quizlet has no public API for these features. The project uses the same web API as the Quizlet web app, so some requests may not be possible and endpoints can change at any time.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: What are you doing today, and where does it fall short?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What would you like the agent or CLI to do? Include example requests or tool names if you have them in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+      description: Other tools, workflows, or approaches you have tried.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Sets and cards
+        - Images
+        - Folders
+        - Classes and schools
+        - Study sessions
+        - Sign-in and session storage
+        - CLI
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope checks
+      options:
+        - label: I searched existing issues and Discussions and did not find a similar request.
+          required: true
+        - label: This request does not ask for captcha or Cloudflare bypassing, rate-limit evasion, credential or cookie sharing, scraped content sharing, or storing user passwords.
+          required: true
+        - label: I understand this is an unofficial project and that Quizlet can change or block its endpoints at any time.
+          required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context (optional)
+      description: Mockups, links, related tools, or anything else that helps explain the request.

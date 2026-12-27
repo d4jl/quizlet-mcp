@@ -1,0 +1,45 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.d4jl/quizlet-mcp",
+  "title": "Quizlet (Unofficial)",
+  "description": "Unofficial MCP server for Quizlet flashcard sets, folders, classes and study tools",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/d4jl/quizlet-mcp",
+  "repository": {
+    "url": "https://github.com/d4jl/quizlet-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@d4jl/quizlet-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "QUIZLET_DATA_DIR",
+          "description": "Directory for session, profile and state files (default ~/.quizlet-mcp)",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "QUIZLET_SESSION_STORAGE",
+          "description": "Session storage backend: auto, keyring or file (default auto)",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "QUIZLET_CHROME_PATH",
+          "description": "Path to Google Chrome/Chromium executable if auto-detection fails",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas (GitHub Discussions)
+    url: https://github.com/d4jl/quizlet-mcp/discussions
+    about: Ask questions, share your setup, or discuss ideas with the community.
+  - name: Report a security vulnerability privately
+    url: https://github.com/d4jl/quizlet-mcp/security/advisories/new
+    about: Do not open public issues for security problems. See SECURITY.md for scope and what to include.

@@ -1,0 +1,2105 @@
+[
+  {
+    "name": "account_get",
+    "title": "Get Quizlet account",
+    "description": "Get the signed-in Quizlet account's profile (id, username, display name, Plus status).",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "account"
+      ]
+    }
+  },
+  {
+    "name": "auth_login",
+    "title": "Sign in to Quizlet",
+    "description": "Open a dedicated Chrome window so the user can sign in to Quizlet manually (2FA/captcha stay in the browser; no password is ever stored or sent to this server). The session is captured, validated and saved automatically in the background. Waits briefly, then returns status: 'authenticated', or 'pending' with instructions to finish in the browser and retry. Use after an auth_required error or to renew an expired session.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "waitSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "How long to wait for sign-in before returning 'pending' (default 20, max 60)."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "auth"
+      ]
+    }
+  },
+  {
+    "name": "auth_logout",
+    "title": "Sign out of Quizlet",
+    "description": "Clear the locally saved Quizlet session, cancel any pending sign-in, and delete the dedicated Chrome profile and login attempts. Does not sign the user out of Quizlet's website itself, and requires no browser.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "auth"
+      ]
+    }
+  },
+  {
+    "name": "auth_status",
+    "title": "Get Quizlet auth status",
+    "description": "Report local Quizlet session state without opening a browser or contacting Quizlet: whether a saved session exists, which storage backend holds it, when it was saved/validated, and whether a sign-in attempt is pending.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "auth"
+      ]
+    }
+  },
+  {
+    "name": "card_add",
+    "title": "Add a Quizlet card",
+    "description": "Add a single card to a Quizlet study set. Use termRichText/definitionRichText for formatting. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "term": {
+          "type": "string",
+          "minLength": 1
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "termRichText": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bold": {
+                "type": "boolean"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              },
+              "highlight": {
+                "type": "string",
+                "enum": [
+                  "yellow",
+                  "blue",
+                  "purple"
+                ]
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
+        },
+        "definitionRichText": {
+          "$ref": "#/properties/termRichText",
+          "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "cards",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "card_delete",
+    "title": "Delete a Quizlet card",
+    "description": "Delete a card from a Quizlet study set. This cannot be undone. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "cardId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Card ID (from cards_list)."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "cardId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "cards",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "card_update",
+    "title": "Update a Quizlet card",
+    "description": "Update a card's term, definition, rich text or rank. Passing plain term/definition replaces any existing rich-text formatting on that side; pass termRichText/definitionRichText to keep formatting. cardId is the id returned by cards_list. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "meta": {
+      "tags": [
+        "cards",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "cards_add",
+    "title": "Add Quizlet cards",
+    "description": "Add one or more cards to an existing Quizlet study set in a single batch request. Use termRichText/definitionRichText for bold, italic, underline and highlights (yellow/blue/purple); pass plain term/definition for unformatted text. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "term": {
+                "type": "string",
+                "minLength": 1
+              },
+              "definition": {
+                "type": "string",
+                "minLength": 1
+              },
+              "termRichText": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "bold": {
+                      "type": "boolean"
+                    },
+                    "italic": {
+                      "type": "boolean"
+                    },
+                    "underline": {
+                      "type": "boolean"
+                    },
+                    "highlight": {
+                      "type": "string",
+                      "enum": [
+                        "yellow",
+                        "blue",
+                        "purple"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
+              },
+              "definitionRichText": {
+                "$ref": "#/properties/cards/items/properties/termRichText",
+                "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
+              },
+              "rank": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "cards",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "cards",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "cards_list",
+    "title": "List Quizlet cards",
+    "description": "List the cards in a Quizlet study set. Each card includes its term, definition, rich text (when formatted), and images from both the term and definition sides.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        }
+      },
+      "required": [
+        "setId"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "cards"
+      ]
+    }
+  },
+  {
+    "name": "class_add_set",
+    "title": "Add set to Quizlet class",
+    "description": "Add a study set to a Quizlet class. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "classId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet class ID."
+        },
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "classId",
+        "setId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "classes",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "class_create",
+    "title": "Create Quizlet class",
+    "description": "Create a Quizlet class. schoolId is required; find one with schools_search. membersCanPost controls whether members may add/remove sets; membersCanInvite whether they may invite others. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schoolId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "School ID from schools_search."
+        },
+        "description": {
+          "type": "string"
+        },
+        "membersCanInvite": {
+          "type": "boolean",
+          "default": true
+        },
+        "membersCanPost": {
+          "type": "boolean",
+          "default": true
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "title",
+        "schoolId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "classes",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "class_delete",
+    "title": "Delete Quizlet class",
+    "description": "Permanently delete a Quizlet class you own. Members lose access and class content is removed; the sets themselves remain. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "classId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet class ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "classId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "classes",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "class_get",
+    "title": "Get Quizlet class",
+    "description": "Get a Quizlet class's details with its sets and members.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "classId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet class ID."
+        }
+      },
+      "required": [
+        "classId"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "classes"
+      ]
+    }
+  },
+  {
+    "name": "class_join",
+    "title": "Join Quizlet class",
+    "description": "Join a Quizlet class by its numeric class ID using the saved session. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "classId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet class ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "classId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "classes",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "class_leave",
+    "title": "Leave Quizlet class",
+    "description": "Leave a Quizlet class (remove your membership). Best effort; depends on Quizlet's current web API. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "classId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet class ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "classId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "classes",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "class_remove_set",
+    "title": "Remove set from Quizlet class",
+    "description": "Remove a study set from a Quizlet class (the set itself is not deleted). Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "classId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet class ID."
+        },
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "classId",
+        "setId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "classes",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "class_update",
+    "title": "Update Quizlet class",
+    "description": "Update a Quizlet class's title, description, school, or member permissions. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "meta": {
+      "tags": [
+        "classes",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "classes_list",
+    "title": "List Quizlet classes",
+    "description": "List the Quizlet classes the signed-in user belongs to, including the user's membership info.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "classes"
+      ]
+    }
+  },
+  {
+    "name": "folder_add_set",
+    "title": "Add set to Quizlet folder",
+    "description": "Add (save) a study set to a Quizlet folder. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet folder ID."
+        },
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "folderId",
+        "setId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "folders",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "folder_create",
+    "title": "Create Quizlet folder",
+    "description": "Create a new Quizlet folder to organise study sets. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Folder name."
+        },
+        "description": {
+          "type": "string"
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "name",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "folders",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "folder_delete",
+    "title": "Delete Quizlet folder",
+    "description": "Delete a Quizlet folder. Sets inside the folder are not deleted; they remain in the library. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet folder ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "folderId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "folders",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "folder_get",
+    "title": "Get Quizlet folder",
+    "description": "Get a Quizlet folder's details and the study materials (sets) it contains.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet folder ID."
+        }
+      },
+      "required": [
+        "folderId"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "folders"
+      ]
+    }
+  },
+  {
+    "name": "folder_remove_set",
+    "title": "Remove set from Quizlet folder",
+    "description": "Remove a study set from a Quizlet folder (best effort; depends on Quizlet's current web API). The set itself is not deleted. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet folder ID."
+        },
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "folderId",
+        "setId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "folders",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "folder_update",
+    "title": "Update Quizlet folder",
+    "description": "Rename a Quizlet folder or change its description. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "meta": {
+      "tags": [
+        "folders",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "folders_list",
+    "title": "List Quizlet folders",
+    "description": "List the signed-in user's Quizlet folders. In current Quizlet, folders are how sets are saved/organised (there is no set-level star).",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "folders"
+      ]
+    }
+  },
+  {
+    "name": "image_remove",
+    "title": "Remove image from a card",
+    "description": "Remove the image from the term or definition side of a Quizlet card. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "cardId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Card ID (from cards_list)."
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "term",
+            "definition"
+          ],
+          "description": "Which side of the card: 'term' (word side) or 'definition'."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "cardId",
+        "side",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "images",
+        "cards",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "image_search",
+    "title": "Search Quizlet images",
+    "description": "Search Quizlet's built-in image library for a term. Returns image records with id, code, url and dimensions.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the image should show."
+        },
+        "perPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Number of results (default 24)."
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "images",
+        "search"
+      ]
+    }
+  },
+  {
+    "name": "image_upload",
+    "title": "Upload image to Quizlet",
+    "description": "Upload a local PNG, JPEG, WebP or GIF image (max 10 MB, validated by file contents) to Quizlet and return its image record (including the code needed to attach it). Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Local path to an image file."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "path",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "images",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "image_upload_and_attach",
+    "title": "Upload and attach image to a card",
+    "description": "Upload a local image (PNG, JPEG, WebP or GIF; max 10 MB) to Quizlet and attach it to the term or definition side of a card, replacing any image already on that side. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "cardId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Card ID (from cards_list)."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Local path to an image file."
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "term",
+            "definition"
+          ],
+          "description": "Which side of the card: 'term' (word side) or 'definition'.",
+          "default": "definition"
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "cardId",
+        "path",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "images",
+        "cards",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "login_view_attach",
+    "title": "Attach to Quizlet sign-in view",
+    "description": "App-only: exchange the sign-in view's one-time open id for a polling grant. Returns the grant only in _meta, never in the text content.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "openId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "attemptId",
+        "openId"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "ui": {
+        "visibility": [
+          "app"
+        ]
+      },
+      "tags": [
+        "auth"
+      ]
+    }
+  },
+  {
+    "name": "login_view_frame",
+    "title": "Get Quizlet sign-in frame",
+    "description": "App-only: fetch the current screenshot, geometry, and sign-in state of the in-chat Quizlet sign-in page. Pass the last frame hash as 'after' to skip unchanged screenshots.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "grant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "after": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "grant",
+        "attemptId"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "ui": {
+        "visibility": [
+          "app"
+        ]
+      },
+      "tags": [
+        "auth"
+      ]
+    }
+  },
+  {
+    "name": "login_view_input",
+    "title": "Send input to Quizlet sign-in view",
+    "description": "App-only: replay batched click, wheel, key, type, or paste input events onto the current sign-in page using its latest page id and geometry. At most 64 events and 4096 characters of text per call.",
+    "annotations": {
+      "readOnlyHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "grant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "pageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "geometry": {
+          "type": "string",
+          "pattern": "^\\d{1,5}x\\d{1,5}$"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "click"
+                  },
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "button": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "middle",
+                      "right"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "wheel"
+                  },
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "dy": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "type",
+                  "x",
+                  "y",
+                  "dy"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "key"
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16
+                  },
+                  "modifiers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Alt",
+                        "Control",
+                        "Meta",
+                        "Shift"
+                      ]
+                    },
+                    "maxItems": 4
+                  }
+                },
+                "required": [
+                  "type",
+                  "key"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "type"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "type",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "paste"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "type",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "grant",
+        "attemptId",
+        "pageId",
+        "geometry",
+        "events"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "ui": {
+        "visibility": [
+          "app"
+        ]
+      },
+      "tags": [
+        "auth"
+      ]
+    }
+  },
+  {
+    "name": "open_login",
+    "title": "Sign in to Quizlet",
+    "description": "Show the Quizlet sign-in inside this chat (MCP Apps clients) so the user can sign in there. Use after an auth_required error or to renew the session. If the client cannot render the view, falls back to opening a normal Chrome sign-in window via auth_login. After signing in, retry the original tool.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "ui": {
+        "resourceUri": "ui://quizlet-mcp/login.html"
+      },
+      "tags": [
+        "auth"
+      ],
+      "ui/resourceUri": "ui://quizlet-mcp/login.html"
+    }
+  },
+  {
+    "name": "remote_request",
+    "title": "Advanced Quizlet API request",
+    "description": "Advanced escape hatch: send an authorized same-origin request to a Quizlet path through the saved session (e.g. '/webapi/3.2/users/123'). Only use when no dedicated tool fits. Path must start with a single '/' (no full URLs or '//'). Non-GET requests and any '_method=' override require confirm: true. GET requests cannot include a body.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^\\/(?!\\/)"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ],
+          "default": "GET"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Required true for non-GET requests or '_method=' overrides."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "advanced"
+      ],
+      "quizlet-mcp/advanced": true
+    }
+  },
+  {
+    "name": "schools_search",
+    "title": "Search Quizlet schools",
+    "description": "Search Quizlet's school directory. Use the returned school id as schoolId when creating a class.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "description": "School name (or part of it)."
+        },
+        "perPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Number of results (default 5)."
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "classes",
+        "search"
+      ]
+    }
+  },
+  {
+    "name": "set_copy",
+    "title": "Copy Quizlet set",
+    "description": "Copy a Quizlet study set (including its cards, rich text and images) into the signed-in user's account as a new private set. With publication 'published' the copy is published afterwards (requires at least two cards). Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID to copy."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Title for the copy (default '<original title> (copy)')."
+        },
+        "publication": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "published"
+          ],
+          "default": "draft"
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "sets",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "set_create",
+    "title": "Create Quizlet set",
+    "description": "Create an empty Quizlet study set as a draft. Requires confirm: true. Quizlet requires at least two cards before a set can be published, so use set_create_with_cards with publication 'published' to create and publish in one step.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "wordLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12,
+          "default": "en"
+        },
+        "defLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12,
+          "default": "en"
+        },
+        "publication": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "published"
+          ],
+          "default": "draft"
+        },
+        "accessType": {
+          "type": "number",
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "description": "Visibility: 0 = Just me, 1 = people with a password / legacy class access, 2 = Everyone (public)."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "title",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "sets",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "set_create_with_cards",
+    "title": "Create Quizlet set with cards",
+    "description": "Create a Quizlet study set and all of its cards in one call; the cards are saved in a single batch request. Cards may use termRichText/definitionRichText (bold, italic, underline, highlight yellow/blue/purple). Set publication to 'published' to publish immediately (requires at least two cards); draft otherwise. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "wordLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12,
+          "default": "en"
+        },
+        "defLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12,
+          "default": "en"
+        },
+        "publication": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "published"
+          ],
+          "default": "draft"
+        },
+        "accessType": {
+          "type": "number",
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "description": "Visibility: 0 = Just me, 1 = people with a password / legacy class access, 2 = Everyone (public)."
+        },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "term": {
+                "type": "string",
+                "minLength": 1
+              },
+              "definition": {
+                "type": "string",
+                "minLength": 1
+              },
+              "termRichText": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "bold": {
+                      "type": "boolean"
+                    },
+                    "italic": {
+                      "type": "boolean"
+                    },
+                    "underline": {
+                      "type": "boolean"
+                    },
+                    "highlight": {
+                      "type": "string",
+                      "enum": [
+                        "yellow",
+                        "blue",
+                        "purple"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
+              },
+              "definitionRichText": {
+                "$ref": "#/properties/cards/items/properties/termRichText",
+                "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
+              },
+              "rank": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "title",
+        "cards",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "sets",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "set_delete",
+    "title": "Delete Quizlet set",
+    "description": "Permanently delete a Quizlet study set and all of its cards. This cannot be undone. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "sets",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "set_get",
+    "title": "Get Quizlet set",
+    "description": "Get a study set's details. Set includeCards to true to also return its cards (term/definition, rich text, both-side images).",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "includeCards": {
+          "type": "boolean",
+          "description": "Also fetch and include the set's cards (default false)."
+        }
+      },
+      "required": [
+        "setId"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "sets"
+      ]
+    }
+  },
+  {
+    "name": "set_publish",
+    "title": "Publish Quizlet set",
+    "description": "Publish a Quizlet draft set (sets its published timestamp so the set gets a normal public quizlet.com URL). Quizlet requires at least two cards. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "sets",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "set_unpublish",
+    "title": "Hide Quizlet set (make private)",
+    "description": "Hide a Quizlet set by setting its visibility to 'Just me' (accessType 0). Quizlet's web API does not allow clearing the published timestamp, so this makes the set private rather than reverting it to a draft. Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "sets",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "set_update",
+    "title": "Update Quizlet set",
+    "description": "Update a Quizlet study set's title, description, word/definition languages, or visibility (accessType: 0 = Just me, 1 = password/class legacy, 2 = Everyone). Requires confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "meta": {
+      "tags": [
+        "sets",
+        "actions"
+      ]
+    }
+  },
+  {
+    "name": "sets_list",
+    "title": "List Quizlet sets",
+    "description": "List the study sets in the signed-in user's Quizlet library.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "sets"
+      ]
+    }
+  },
+  {
+    "name": "sets_search",
+    "title": "Search Quizlet sets",
+    "description": "Search public Quizlet study sets by keyword (best effort; relies on Quizlet's web search API, which may change). Returns a list of matching sets.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Search keywords."
+        },
+        "page": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Page number (default 1)."
+        },
+        "perPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Results per page (default 20)."
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "sets",
+        "search"
+      ]
+    }
+  },
+  {
+    "name": "study_answer",
+    "title": "Answer study card",
+    "description": "Record the answer for the current card and advance to the next one. Provide `correct` (boolean) when you have judged the answer, or `response` (string) to grade automatically against the definition (for multiple-choice you may pass the option letter, 1-based index, or option text). Returns the updated session state with the next card.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "meta": {
+      "tags": [
+        "study"
+      ]
+    }
+  },
+  {
+    "name": "study_end",
+    "title": "End study session",
+    "description": "End a local study session early. Progress recorded so far is kept in the local session file.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Study session ID returned by study_start."
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "study"
+      ]
+    }
+  },
+  {
+    "name": "study_start",
+    "title": "Start Quizlet study session",
+    "description": "Start a local study session from cards fetched live from a Quizlet study set. Modes: flashcards (show term and definition), recall (grade a typed response against the definition), multiple-choice (four generated choices from the set's other definitions). Progress is stored locally only; nothing is written to Quizlet.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Quizlet study set ID."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "flashcards",
+            "recall",
+            "multiple-choice"
+          ],
+          "default": "flashcards"
+        },
+        "shuffle": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "setId"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "study"
+      ]
+    }
+  },
+  {
+    "name": "study_status",
+    "title": "Get study session status",
+    "description": "Get the current state of a local study session, including progress counts and the current card (with multiple-choice options when applicable).",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Study session ID returned by study_start."
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "meta": {
+      "tags": [
+        "study"
+      ]
+    }
+  }
+]
