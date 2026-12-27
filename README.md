@@ -141,6 +141,7 @@ multiple-choice study session on that set.
 <p align="left">
   <a href="#connect-quizlet-to-any-mcp-client-with-npx-recommended"><img src="https://img.shields.io/badge/npx-Quick_Install-CB3837?style=for-the-badge&logo=npm&logoColor=white" alt="npx - Quick Install"></a>
   <a href="#claude-desktop-mcp-bundle"><img src="https://img.shields.io/badge/Claude_Desktop-MCPB-d97757?style=for-the-badge&logo=anthropic&logoColor=white" alt="Claude Desktop - MCPB"></a>
+  <a href="#gemini-cli"><img src="https://img.shields.io/badge/Gemini_CLI-Setup-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Gemini CLI - Setup"></a>
   <a href="#codex"><img src="https://img.shields.io/badge/Codex-Setup-24292f?style=for-the-badge&logo=openai&logoColor=white" alt="Codex - Setup"></a>
   <a href="#claude-code"><img src="https://img.shields.io/badge/Claude_Code-Setup-d97757?style=for-the-badge&logo=claude&logoColor=white" alt="Claude Code - Setup"></a>
   <a href="https://cursor.com/install-mcp?name=quizlet&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBkNGpsL3F1aXpsZXQtbWNwIl19" target="_blank"><img src="https://img.shields.io/badge/Cursor-Install-000000?style=for-the-badge&logo=cursor&logoColor=white" alt="Cursor - Install"></a>
@@ -219,6 +220,18 @@ Click the **Cursor — Install** badge above, or add the `quizlet` entry above t
 #### VS Code
 
 Click the **VS Code — Install** badge above to review and install the server, or run **MCP: Add Server** from the Command Palette and choose `stdio` with the command `npx -y @d4jl/quizlet-mcp`.
+
+#### Gemini CLI
+
+Gemini CLI reads MCP servers from the `mcpServers` object in `~/.gemini/settings.json` (user scope) or `.gemini/settings.json` in a project. Add the server with:
+
+```sh
+gemini mcp add --scope user quizlet npx -y @d4jl/quizlet-mcp
+```
+
+Or add the `quizlet` entry from step 2 to `~/.gemini/settings.json` yourself. Check the connection with `gemini mcp list` or `/mcp` inside a session. Without `--scope user` (or `--scope project`, the default) the entry applies only to the current project. Gemini CLI asks for tool-call confirmation by default; avoid `--trust` unless you want to skip those prompts.
+
+If you use the Docker image, add the `docker` entry from [Run the Quizlet MCP Server in Docker](#run-the-quizlet-mcp-server-in-docker) to `~/.gemini/settings.json` instead.
 
 #### Google Antigravity
 
