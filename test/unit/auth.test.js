@@ -21,6 +21,8 @@ import {
 } from "../../src/auth/cdp.js";
 import {
   CHROME_SIGN_IN_FLAGS,
+  DOCKER_CHROME_FLAGS,
+  chromeLaunchArgs,
   closeChrome,
   findChromePath,
   isProcessAlive,
@@ -559,6 +561,22 @@ test("sign-in Chrome flags keep navigator.webdriver false for Cloudflare challen
   assert.ok(CHROME_SIGN_IN_FLAGS.includes("--disable-blink-features=AutomationControlled"));
   assert.ok(!CHROME_SIGN_IN_FLAGS.includes("--enable-automation"));
   assert.ok(!CHROME_SIGN_IN_FLAGS.some((flag) => flag.startsWith("--headless")));
+});
+
+test("chromeLaunchArgs adds container flags only when QUIZLET_DOCKER is set", () => {
+  const hostArgs = chromeLaunchArgs({ profileDir: "/data/profile", url: "https://quizlet.com/latest", env: {} });
+  assert.ok(hostArgs.includes("--user-data-dir=/data/profile"));
+  assert.equal(hostArgs.at(-1), "https://quizlet.com/latest");
+  for (const flag of DOCKER_CHROME_FLAGS) assert.ok(!hostArgs.includes(flag));
+
+  const dockerArgs = chromeLaunchArgs({
+    profileDir: "/data/profile",
+    url: "https://quizlet.com/latest",
+    env: { QUIZLET_DOCKER: "1" },
+  });
+  for (const flag of DOCKER_CHROME_FLAGS) assert.ok(dockerArgs.includes(flag));
+  assert.ok(dockerArgs.includes("--disable-blink-features=AutomationControlled"));
+  assert.equal(dockerArgs.at(-1), "https://quizlet.com/latest");
 });
 
 test("isProcessAlive reports the current process and rejects invalid pids; closeChrome never throws", async () => {

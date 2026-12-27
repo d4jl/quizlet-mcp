@@ -86,3 +86,19 @@ test("CLI help, version, auth flow and raw command in mock mode", async (t) => {
   assert.equal(badOption.code, 1);
   assert.match(badOption.stderr, /Unknown option/);
 });
+
+test("CLI login explains the container sign-in options when QUIZLET_DOCKER=1", async (t) => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), "quizlet-mcp-cli-docker-"));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+
+  const login = await runCli(["login"], {
+    QUIZLET_DATA_DIR: dataDir,
+    QUIZLET_DOCKER: "1",
+    QUIZLET_MOCK: "",
+    QUIZLET_SESSION_STORAGE: "file",
+  });
+  assert.equal(login.code, 1);
+  assert.match(login.stderr, /not visible inside the Docker container/);
+  assert.match(login.stderr, /open_login/);
+  assert.match(login.stderr, /QUIZLET_SESSION_STORAGE=file/);
+});

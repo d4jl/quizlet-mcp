@@ -1,8 +1,12 @@
 import fs from "node:fs/promises";
 import { z } from "zod";
+import { ErrorCode, QuizletError } from "../errors.js";
 import { FileSessionStore, isKeyringAvailable, KeyringSessionStore } from "../auth/session-store.js";
 import { getAuthStatus } from "../auth/status.js";
 import { confirmSchema, defineTool, jsonResult, LOCAL_READ } from "./util.js";
+
+export const DOCKER_LOGIN_UNAVAILABLE_MESSAGE =
+  "Chrome sign-in is not visible inside the Docker container. Use open_login in an MCP Apps client (Claude Desktop, ChatGPT, Antigravity App, and others), or run `QUIZLET_SESSION_STORAGE=file npx -y @d4jl/quizlet-mcp login` on the host and mount ~/.quizlet-mcp into the container.";
 
 export const LOGIN_MESSAGES = Object.freeze({
   authenticated: "Signed in. The Quizlet session was saved; retry the original tool.",
@@ -90,9 +94,8 @@ export async function logoutLocal({
   return { authenticated: false, loggedOut: warnings.length === 0, ...(warnings.length ? { warnings } : {}) };
 }
 
-export function registerAuthTools(
-  server,
-  {
+export function registerAuthTools(server, runtime) {
+  const {
     loginManager,
     loginViewHub,
     sessionStore,
@@ -103,8 +106,7 @@ export function registerAuthTools(
     mock = false,
     defaultWaitSeconds = 20,
     maxWaitSeconds = 60,
-  },
-) {
+  } = runtime;
   defineTool(
     server,
     {
@@ -127,6 +129,10 @@ export function registerAuthTools(
       meta: { tags: ["auth"] },
     },
     async ({ waitSeconds }) => {
+      const docker = runtime.docker === true || runtime.config?.docker === true;
+      if (docker && runtime.mock !== true) {
+        throw new QuizletError(DOCKER_LOGIN_UNAVAILABLE_MESSAGE, { code: ErrorCode.BROWSER_UNAVAILABLE });
+      }
       const snapshot = await loginManager.login({ waitSeconds: waitSeconds ?? defaultWaitSeconds });
       return jsonResult({ ...snapshot, message: LOGIN_MESSAGES[snapshot.status] || snapshot.reason || "" });
     },

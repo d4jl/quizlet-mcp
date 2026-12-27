@@ -34,6 +34,7 @@ export function loadConfig(env = process.env, options = {}) {
   const storageSetting = String(env.QUIZLET_SESSION_STORAGE || "auto").toLowerCase();
   const storage = ["auto", "keyring", "file"].includes(storageSetting) ? storageSetting : "auto";
   const mock = ["1", "true", "yes"].includes(String(env.QUIZLET_MOCK || "").toLowerCase());
+  const docker = ["1", "true", "yes"].includes(String(env.QUIZLET_DOCKER || "").toLowerCase());
 
   return {
     dataDir,
@@ -49,5 +50,6 @@ export function loadConfig(env = process.env, options = {}) {
     maxWaitSeconds: 60,
     storage,
     mock,
+    docker,
   };
 }
