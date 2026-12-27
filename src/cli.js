@@ -2,7 +2,7 @@ import { getAuthStatus } from "./auth/status.js";
 import { getPackageVersion, loadConfig } from "./config.js";
 import { ErrorCode, QuizletError } from "./errors.js";
 import { createRuntime } from "./runtime.js";
-import { LOGIN_MESSAGES, logoutLocal } from "./tools/auth.js";
+import { DOCKER_LOGIN_UNAVAILABLE_MESSAGE, LOGIN_MESSAGES, logoutLocal } from "./tools/auth.js";
 import { remoteRequestNeedsConfirm } from "./tools/remote.js";
 
 export const USAGE = `quizlet — unofficial Quizlet CLI (part of @d4jl/quizlet-mcp)
@@ -125,6 +125,9 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     }
 
     if (command === "login") {
+      if (config.docker && !config.mock) {
+        throw new QuizletError(DOCKER_LOGIN_UNAVAILABLE_MESSAGE, { code: ErrorCode.BROWSER_UNAVAILABLE });
+      }
       const timeoutSeconds = options.timeoutSeconds
         ? parsePositiveNumber(options.timeoutSeconds, "timeout-seconds")
         : config.loginTimeoutSeconds;

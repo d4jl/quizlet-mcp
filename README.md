@@ -145,6 +145,7 @@ multiple-choice study session on that set.
   <a href="#claude-code"><img src="https://img.shields.io/badge/Claude_Code-Setup-d97757?style=for-the-badge&logo=claude&logoColor=white" alt="Claude Code - Setup"></a>
   <a href="https://cursor.com/install-mcp?name=quizlet&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBkNGpsL3F1aXpsZXQtbWNwIl19" target="_blank"><img src="https://img.shields.io/badge/Cursor-Install-000000?style=for-the-badge&logo=cursor&logoColor=white" alt="Cursor - Install"></a>
   <a href="https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522quizlet%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540d4jl%252Fquizlet-mcp%2522%255D%257D" target="_blank"><img src="https://img.shields.io/badge/VS_Code-Install-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white" alt="VS Code - Install"></a>
+  <a href="#run-the-quizlet-mcp-server-in-docker"><img src="https://img.shields.io/badge/Docker-Universal_MCP-008fe2?style=for-the-badge&logo=docker&logoColor=white" alt="Docker - Universal MCP"></a>
 </p>
 
 **Prerequisites:** [Node.js 22 or newer](https://nodejs.org/), Google Chrome or Chromium (used only for the interactive sign-in; set `QUIZLET_CHROME_PATH` if it is not found automatically), and a Quizlet account. After connecting, [sign in once](#sign-in).
@@ -219,9 +220,104 @@ Click the **Cursor — Install** badge above, or add the `quizlet` entry above t
 
 Click the **VS Code — Install** badge above to review and install the server, or run **MCP: Add Server** from the Command Palette and choose `stdio` with the command `npx -y @d4jl/quizlet-mcp`.
 
+#### Google Antigravity
+
+Antigravity (App, CLI and IDE) reads local stdio servers from `~/.gemini/config/mcp_config.json` (`%USERPROFILE%\.gemini\config\mcp_config.json` on Windows) or `.agents/mcp_config.json` in a workspace. Add the `quizlet` entry from step 2 to that `mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "quizlet": {
+      "command": "npx",
+      "args": ["-y", "@d4jl/quizlet-mcp"]
+    }
+  }
+}
+```
+
+- **Antigravity App:** open **Plugins → Installed → MCP Servers**, click **Add MCP Server (+)** and **Copy Config File Path** to open `mcp_config.json`, add the entry, then use **⋮ → Restart** next to the server. In the Knowledge Work layout, switch **Settings → General → Interface Layout → Software Engineering** first so **MCP Servers** is visible.
+- **Antigravity IDE:** open the agent panel's **…** menu → **MCP Servers → Manage MCP Servers → View raw config** and add the entry.
+- **Antigravity CLI:** run `agy mcp add quizlet -- npx -y @d4jl/quizlet-mcp` (or edit the config; `/mcp` restarts and shows status, and `agy mcp list` lists configured servers).
+
+If an Antigravity client renders MCP Apps, `open_login` can show the sign-in view inside the chat; otherwise use `auth_login`. To use the Docker image instead of `npx`, add the `docker` entry from [Run the Quizlet MCP Server in Docker](#run-the-quizlet-mcp-server-in-docker) to `mcp_config.json`.
+
 #### Other clients
 
 Use the `mcpServers` entry from step 2 with any MCP client that supports stdio servers. On Windows, if your client cannot launch `npx` directly, use `"command": "cmd"` with `"args": ["/c", "npx", "-y", "@d4jl/quizlet-mcp"]`. The package installs two binaries: `quizlet-mcp` (the MCP stdio server used by these configurations) and `quizlet` (the CLI).
+
+## Run the Quizlet MCP Server in Docker
+
+The image [`ghcr.io/d4jl/quizlet-mcp`](https://github.com/d4jl/quizlet-mcp/pkgs/container/quizlet-mcp) runs the server as a stdio MCP process and ships Chromium on a virtual display (Xvfb), so the in-chat `open_login` view works inside the container too. It runs as the unprivileged `node` user and stores the session in `session.json` (file storage) under `/home/node/.quizlet-mcp`.
+
+**Prerequisites:** [Docker](https://docs.docker.com/get-docker/) and a Quizlet account.
+
+### Sign in once
+
+Pick one of these before connecting your MCP client:
+
+- **Sign in on the host (works with every client).** Create a file-backed session in the default data directory:
+  ```sh
+  QUIZLET_SESSION_STORAGE=file npx -y @d4jl/quizlet-mcp login
+  ```
+  In PowerShell: `$env:QUIZLET_SESSION_STORAGE = "file"; npx -y @d4jl/quizlet-mcp login`. This writes `~/.quizlet-mcp/session.json`; the container reads it when you mount `~/.quizlet-mcp` at `/home/node/.quizlet-mcp`.
+- **Sign in from the chat (MCP Apps clients).** Call `open_login`: Chromium opens on the container's virtual display, the view streams screenshots and forwards your input, and the session is saved as `session.json` in the mounted data directory. `auth_login` and `quizlet login` are disabled inside the container because that window is not visible; they return a message pointing to these two options.
+
+### Connect an MCP client
+
+Add this entry to your MCP client's configuration. Use an **absolute** host path; a leading `~` is not expanded when an MCP client launches `docker` directly.
+
+macOS / Linux:
+
+```json
+{
+  "mcpServers": {
+    "quizlet": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "-v", "/absolute/path/to/.quizlet-mcp:/home/node/.quizlet-mcp",
+        "ghcr.io/d4jl/quizlet-mcp:latest"
+      ]
+    }
+  }
+}
+```
+
+Windows: use a forward-slash path in JSON (replace `Alice` with your username; `$env:USERPROFILE\.quizlet-mcp` when building the path outside JSON):
+
+```json
+{
+  "mcpServers": {
+    "quizlet": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "-v", "C:/Users/Alice/.quizlet-mcp:/home/node/.quizlet-mcp",
+        "ghcr.io/d4jl/quizlet-mcp:latest"
+      ]
+    }
+  }
+}
+```
+
+For example, on Codex: `codex mcp add quizlet -- docker run -i --rm -v C:/Users/Alice/.quizlet-mcp:/home/node/.quizlet-mcp ghcr.io/d4jl/quizlet-mcp:latest`; on Claude Code: `claude mcp add --scope user quizlet -- docker run -i --rm -v /absolute/path/to/.quizlet-mcp:/home/node/.quizlet-mcp ghcr.io/d4jl/quizlet-mcp:latest`. On Antigravity, add the `docker` entry to `mcp_config.json` instead of the `npx` entry shown above.
+
+The same image runs CLI commands when you pass them after the image name:
+
+```sh
+docker run --rm -v ~/.quizlet-mcp:/home/node/.quizlet-mcp ghcr.io/d4jl/quizlet-mcp:latest status
+docker run --rm -v ~/.quizlet-mcp:/home/node/.quizlet-mcp ghcr.io/d4jl/quizlet-mcp:latest logout
+```
+
+A [`docker-compose.yml`](docker-compose.yml) with the same mount and optional timeout variables is included for `docker compose run --rm quizlet-mcp`.
+
+Notes:
+
+- The image sets `QUIZLET_SESSION_STORAGE=file`, `QUIZLET_CHROME_PATH=/usr/bin/chromium` and `QUIZLET_DOCKER=1`. A session saved through the OS keyring on the host is not shared with the container: sign in on the host with `QUIZLET_SESSION_STORAGE=file` as shown above, or use `open_login` in the container.
+- Version tags such as `ghcr.io/d4jl/quizlet-mcp:0.1.4` are published alongside `:latest` for each release.
+- Inside the container Chromium runs with `--no-sandbox` and `--disable-dev-shm-usage` because Docker's default seccomp profile blocks Chromium's namespace sandbox and `/dev/shm` is small; the server itself still runs as the unprivileged `node` user.
+- On Linux, if an older rootful Docker run left `~/.quizlet-mcp` owned by root, repair it with `sudo chown -R 1000:1000 ~/.quizlet-mcp` (the container user is uid 1000).
+- Pass other settings with `-e`, for example `-e QUIZLET_HTTP_TIMEOUT_MS=40000` or `-e QUIZLET_LOGIN_TIMEOUT_SECONDS=600`.
 
 ## Sign in
 

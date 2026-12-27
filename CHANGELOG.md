@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-27
+
+### Added
+
+- Docker image `ghcr.io/d4jl/quizlet-mcp` (linux/amd64 and linux/arm64): multi-stage `Dockerfile` with Chromium on Xvfb, non-root `node` user, `docker-compose.yml`, `.dockerignore`, and a `Docker` workflow that publishes the image for each GitHub release (or backfills a tag with `workflow_dispatch`). Sign in on the host with `QUIZLET_SESSION_STORAGE=file` and mount `~/.quizlet-mcp`, or use the in-chat `open_login` view.
+- Google Antigravity setup instructions for the App, CLI and IDE (`~/.gemini/config/mcp_config.json`, workspace `.agents/mcp_config.json`, `agy mcp add`).
+- CI job `Docker image` that builds the image and smoke-tests the CLI, the container login message and the MCP stdio handshake.
+
+### Changed
+
+- Inside the Docker image (`QUIZLET_DOCKER=1`) the sign-in Chromium runs with `--no-sandbox --disable-dev-shm-usage`, and `auth_login`, `quizlet login` and plain-client `open_login` return a clear `browser_unavailable` message instead of starting an invisible window.
+
 ### Fixed
 
 - Test isolation: in-process mock runtimes in the end-to-end tests now set `mock: true`, so `auth_logout` during `npm test` no longer clears the developer's real OS keyring session.
@@ -81,7 +93,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `logout` works offline without Chrome and removes the dedicated Chrome profile; failed or timed-out sign-ins leave the previously saved session untouched.
 - Fixed pre-release bugs in the authentication flow that broke `logout`.
 
-[Unreleased]: https://github.com/d4jl/quizlet-mcp/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/d4jl/quizlet-mcp/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.4
 [0.1.3]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.3
 [0.1.2]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.2
 [0.1.1]: https://github.com/d4jl/quizlet-mcp/releases/tag/v0.1.1

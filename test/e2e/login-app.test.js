@@ -251,3 +251,20 @@ test("MCP Apps clients get the in-chat sign-in handshake: open_login, attach, fr
   assert.deepEqual(parseText(afterLogout), { access: "none" });
   assert.equal(afterLogout._meta?.[VIEW_META_KEY], undefined);
 });
+
+test("Docker runtimes explain how to sign in when the in-chat view is unavailable", async (t) => {
+  const { mcpClient, runtime } = await setup(t);
+  runtime.docker = true;
+  runtime.mock = false;
+
+  const open = await mcpClient.callTool({ name: "open_login", arguments: {} });
+  assert.equal(open.isError, true);
+  assert.equal(open._meta?.["quizlet-mcp/error"]?.code, "browser_unavailable");
+  assert.match(open.content[0].text, /not visible inside the Docker container/);
+  assert.match(open.content[0].text, /open_login/);
+
+  const login = await mcpClient.callTool({ name: "auth_login", arguments: {} });
+  assert.equal(login.isError, true);
+  assert.equal(login._meta?.["quizlet-mcp/error"]?.code, "browser_unavailable");
+  assert.match(login.content[0].text, /QUIZLET_SESSION_STORAGE=file/);
+});

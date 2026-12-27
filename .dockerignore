@@ -1,0 +1,13 @@
+.git
+.github
+.gitignore
+.editorconfig
+.env
+.env.*
+node_modules
+dist
+coverage
+test
+*.log
+*.tgz
+*.mcpb

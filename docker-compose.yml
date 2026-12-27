@@ -1,0 +1,11 @@
+services:
+  quizlet-mcp:
+    image: ghcr.io/d4jl/quizlet-mcp:latest
+    volumes:
+      - ~/.quizlet-mcp:/home/node/.quizlet-mcp
+    environment:
+      # Optional overrides passed through from the host environment or an .env file.
+      - QUIZLET_HTTP_TIMEOUT_MS
+      - QUIZLET_LOGIN_TIMEOUT_SECONDS
+    stdin_open: true
+    tty: true

@@ -163,6 +163,23 @@ export const CHROME_SIGN_IN_FLAGS = Object.freeze([
 ]);
 
 /**
+ * Extra flags for the container image (QUIZLET_DOCKER=1). Docker's default seccomp profile blocks
+ * Chromium's namespace sandbox and /dev/shm is usually too small for Quizlet's sign-in page. The
+ * container itself isolates Chromium, and the server still runs as the unprivileged node user.
+ */
+export const DOCKER_CHROME_FLAGS = Object.freeze(["--no-sandbox", "--disable-dev-shm-usage"]);
+
+/**
+ * Build the Chrome command line for the dedicated sign-in window.
+ * @param {{ profileDir: string, url: string, env?: NodeJS.ProcessEnv }} options
+ * @returns {string[]}
+ */
+export function chromeLaunchArgs({ profileDir, url, env = process.env }) {
+  const docker = ["1", "true", "yes"].includes(String(getEnv(env, "QUIZLET_DOCKER") || "").toLowerCase());
+  return [`--user-data-dir=${profileDir}`, ...CHROME_SIGN_IN_FLAGS, ...(docker ? DOCKER_CHROME_FLAGS : []), url];
+}
+
+/**
  * Launch a headed Chrome with a dedicated profile and an ephemeral DevTools port.
  * @param {{ chromePath: string, profileDir: string, url: string, env?: NodeJS.ProcessEnv }} options
  * @returns {Promise<{ pid: number | undefined, port: number, wsPath: string }>}
@@ -191,7 +208,7 @@ export async function launchChrome({ chromePath, profileDir, url, env = process.
 
   let child;
   try {
-    child = spawn(chromePath, [`--user-data-dir=${profileDir}`, ...CHROME_SIGN_IN_FLAGS, url], {
+    child = spawn(chromePath, chromeLaunchArgs({ profileDir, url, env }), {
       detached: true,
       stdio: "ignore",
       env,

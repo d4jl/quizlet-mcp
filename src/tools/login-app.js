@@ -8,6 +8,7 @@ import {
 } from "@modelcontextprotocol/ext-apps/server";
 import { ErrorCode, QuizletError, toToolResult } from "../errors.js";
 import { LOGIN_VIEW_URI, VIEW_META_KEY, loadViewerHtml } from "../auth/login-view.js";
+import { DOCKER_LOGIN_UNAVAILABLE_MESSAGE } from "./auth.js";
 
 const _SHOWN =
   "The Quizlet sign-in is shown in the chat. Sign in there; once the view says Signed in, retry the original tool.";
@@ -59,7 +60,7 @@ function withErrorResult(handler) {
  * Register the `open_login` MCP App tool, its app-only view tools, and the sign-in view resource.
  * Registration is unconditional; MCP Apps support is checked per call in the `open_login` handler.
  * @param {any} server
- * @param {{ loginManager: any, loginViewHub: any, sessionStore?: any, stateStore?: any, profileDir?: string }} runtime
+ * @param {{ loginManager: any, loginViewHub: any, sessionStore?: any, stateStore?: any, profileDir?: string, mock?: boolean, docker?: boolean, config?: { docker?: boolean, mock?: boolean } }} runtime
  */
 export function registerLoginAppTools(server, runtime) {
   registerAppTool(
@@ -85,6 +86,15 @@ export function registerLoginAppTools(server, runtime) {
       const supported = Boolean(ui && Array.isArray(ui.mimeTypes) && ui.mimeTypes.includes(RESOURCE_MIME_TYPE));
 
       if (!supported) {
+        const docker = runtime.docker === true || runtime.config?.docker === true;
+        if (docker && runtime.mock !== true) {
+          throw new QuizletError(
+            `This client cannot show the in-chat sign-in view. ${DOCKER_LOGIN_UNAVAILABLE_MESSAGE}`,
+            {
+              code: ErrorCode.BROWSER_UNAVAILABLE,
+            },
+          );
+        }
         const snap = await runtime.loginManager.login({ waitSeconds: 0 });
         const status = typeof snap?.status === "string" ? snap.status : "unknown";
         return {

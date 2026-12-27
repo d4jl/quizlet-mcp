@@ -183,3 +183,44 @@ jobs:
             },
           })}\n`);
           JS
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -t quizlet-mcp:ci .
+
+      - name: Smoke test CLI and login guard in container
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(docker run --rm quizlet-mcp:ci --version)"
+          if [ "$version" != "$(node -p "require('./package.json').version")" ]; then
+            echo "container version $version does not match package.json" >&2
+            exit 1
+          fi
+          docker run --rm quizlet-mcp:ci status > /tmp/status.json
+          node -e "const s = require('/tmp/status.json'); if (s.authenticated !== false || s.hasSavedSession !== false || s.storage !== 'file') process.exit(1); console.log('container status ok');"
+          if docker run --rm quizlet-mcp:ci login > /tmp/login.out 2> /tmp/login.err; then
+            echo "login inside the container should be refused" >&2
+            exit 1
+          fi
+          grep -q "open_login" /tmp/login.err
+
+      - name: Smoke test MCP stdio in container
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"docker-ci","version":"1.0.0"}}}'
+            printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+            printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
+          } | docker run --rm -i quizlet-mcp:ci > /tmp/mcp.out
+          OUT="$(cat /tmp/mcp.out)" node -e 'const lines = process.env.OUT.trim().split(/\r?\n/).map((line) => JSON.parse(line)); const init = lines.find((m) => m.id === 1); const list = lines.find((m) => m.id === 2); if (init?.result?.serverInfo?.name !== "quizlet-mcp") process.exit(1); if (list?.result?.tools?.length !== 49) process.exit(1); console.log("container MCP tools:", list.result.tools.length);'

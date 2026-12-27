@@ -38,6 +38,7 @@ export async function createRuntime(config = loadConfig()) {
       sessionFile: config.sessionFile,
       loginViewFile: config.loginViewFile,
       mock: true,
+      docker: config.docker,
       defaultWaitSeconds: config.defaultWaitSeconds,
       maxWaitSeconds: config.maxWaitSeconds,
     };
@@ -72,6 +73,7 @@ export async function createRuntime(config = loadConfig()) {
     sessionFile: config.sessionFile,
     loginViewFile: config.loginViewFile,
     mock: false,
+    docker: config.docker,
     defaultWaitSeconds: config.defaultWaitSeconds,
     maxWaitSeconds: config.maxWaitSeconds,
   };
