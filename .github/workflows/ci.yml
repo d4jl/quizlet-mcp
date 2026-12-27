@@ -16,7 +16,9 @@ jobs:
   test:
     name: ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # Queue time for GitHub-hosted runners counts toward timeout-minutes; leave room so
+    # macOS legs are not cancelled while waiting for runner capacity.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
