@@ -68,6 +68,15 @@ export class FileSessionStore {
       if (error && (error.code === "ENOENT" || error.code === "ENOTDIR")) return null;
       throw error;
     }
+    // Repair overly permissive permissions on a pre-existing file (POSIX; no-op/best-effort on Windows).
+    try {
+      if (process.platform !== "win32") {
+        const info = await fs.stat(this.filePath);
+        if ((info.mode & 0o077) !== 0) await fs.chmod(this.filePath, 0o600);
+      }
+    } catch {
+      /* best effort */
+    }
     try {
       const parsed = JSON.parse(raw);
       return /** @type {Session | null} */ (isPlainObject(parsed) ? parsed : null);
@@ -92,7 +101,7 @@ export class FileSessionStore {
     /** @type {import("node:fs/promises").FileHandle | null} */
     let handle = null;
     try {
-      handle = await fs.open(tmpPath, "w", 0o600);
+      handle = await fs.open(tmpPath, "wx", 0o600);
       await handle.writeFile(payload, "utf8");
       try {
         await handle.sync();

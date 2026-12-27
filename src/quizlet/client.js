@@ -1,4 +1,4 @@
-import { ErrorCode, QuizletError } from "../errors.js";
+import { ErrorCode, isQuizletError, QuizletError } from "../errors.js";
 import { endpoints } from "./endpoints.js";
 import { cookieValue, userIdFromQtj } from "./cookies.js";
 import {
@@ -21,6 +21,8 @@ import { copySet } from "./copy.js";
 
 const DEFAULT_BASE_URL = "https://quizlet.com";
 const DEFAULT_TIMEOUT_MS = 20_000;
+const DEFAULT_MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
+const MAX_UPSTREAM_ERROR_DETAIL = 300;
 const MAX_REDIRECTS = 3;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const AUTH_REQUIRED_MESSAGE = "Quizlet session is no longer authenticated. Call auth_login to sign in again.";
@@ -49,13 +51,65 @@ export function mapPayloadError(errorObj, status, method, path) {
       : typeof errorObj === "string"
         ? errorObj
         : undefined;
-  const detail =
-    rawDetail === undefined || rawDetail === null || String(rawDetail).trim() === ""
-      ? "Unknown Quizlet error."
-      : String(rawDetail).trim();
+  // Upstream error text is untrusted: strip markup and cap its length before showing it to the model.
+  const sanitized =
+    rawDetail === undefined || rawDetail === null
+      ? ""
+      : String(rawDetail)
+          .replace(/<[^>]*>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, MAX_UPSTREAM_ERROR_DETAIL);
+  const detail = sanitized || "Unknown Quizlet error.";
   return new QuizletError(`Quizlet API request ${method} ${path} failed (${status}): ${detail}`, {
     code,
     status: Number.isFinite(numericStatus) ? numericStatus : undefined,
+  });
+}
+
+/**
+ * Read a response body as UTF-8 text with a hard byte cap (streamed when the runtime supports it).
+ * @param {Response} response
+ * @param {number} maxBytes
+ * @returns {Promise<string>}
+ */
+async function readResponseText(response, maxBytes) {
+  const contentLength = typeof response.headers?.get === "function" ? response.headers.get("content-length") : null;
+  const declared = contentLength === null || contentLength === undefined ? Number.NaN : Number(contentLength);
+  if (Number.isFinite(declared) && declared > maxBytes) throw responseTooLarge(maxBytes);
+  const body = response.body;
+  if (body && typeof body.getReader === "function") {
+    const reader = body.getReader();
+    /** @type {Buffer[]} */
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          /* ignore cancel errors */
+        }
+        throw responseTooLarge(maxBytes);
+      }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks, total).toString("utf8");
+  }
+  const text = await response.text();
+  if (Buffer.byteLength(text, "utf8") > maxBytes) throw responseTooLarge(maxBytes);
+  return text;
+}
+
+/** @param {number} maxBytes */
+function responseTooLarge(maxBytes) {
+  const label = maxBytes >= 1024 * 1024 ? `${Math.round(maxBytes / (1024 * 1024))} MB` : `${maxBytes} bytes`;
+  return new QuizletError(`Quizlet's response was larger than the ${label} limit.`, {
+    code: ErrorCode.UPSTREAM_ERROR,
   });
 }
 
@@ -162,6 +216,7 @@ export class QuizletClient {
    *   fetchImpl?: typeof fetch,
    *   baseUrl?: string,
    *   timeoutMs?: number,
+   *   maxResponseBytes?: number,
    *   userAgent?: string,
    *   onValidated?: (session?: any) => any,
    * }} [options]
@@ -171,6 +226,7 @@ export class QuizletClient {
     fetchImpl = globalThis.fetch,
     baseUrl = DEFAULT_BASE_URL,
     timeoutMs = DEFAULT_TIMEOUT_MS,
+    maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
     userAgent,
     onValidated,
   } = {}) {
@@ -180,6 +236,7 @@ export class QuizletClient {
     this.origin = parsedBase.origin;
     this.baseUrl = parsedBase.origin;
     this.timeoutMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : DEFAULT_TIMEOUT_MS;
+    this.maxResponseBytes = Number(maxResponseBytes) > 0 ? Number(maxResponseBytes) : DEFAULT_MAX_RESPONSE_BYTES;
     this.userAgent = userAgent;
     this.onValidated = onValidated;
   }
@@ -338,8 +395,9 @@ export class QuizletClient {
     const getHeader = (name) => (typeof response.headers?.get === "function" ? response.headers.get(name) : null);
     let text = "";
     try {
-      text = await response.text();
+      text = await readResponseText(response, this.maxResponseBytes);
     } catch (error) {
+      if (isQuizletError(error)) throw error;
       throw new QuizletError("Could not read the response from quizlet.com.", {
         code: ErrorCode.NETWORK,
         cause: error,
@@ -1120,12 +1178,19 @@ export class QuizletClient {
     }
     const cleanTitle = title !== undefined ? requireNonEmptyString(title, "Class title") : undefined;
     const numericSchoolId = schoolId !== undefined ? requirePositiveInteger(schoolId, "schoolId") : undefined;
-    let existing = null;
+    let existing;
     try {
       const existingRes = await this.request(endpoints.class(classId));
       existing = firstModel(existingRes, "class") || null;
-    } catch {
-      existing = null;
+    } catch (error) {
+      // Never synthesise blank fields from a failed read: that could wipe the class's metadata.
+      throw new QuizletError(`Could not load Quizlet class ${classId} before updating; nothing was changed. Retry.`, {
+        code: isQuizletError(error) ? error.code : ErrorCode.UPSTREAM_ERROR,
+        cause: error,
+      });
+    }
+    if (!existing) {
+      throw new QuizletError(`Quizlet class ${classId} was not found.`, { code: ErrorCode.NOT_FOUND });
     }
     const resolvedSchoolId = Number(numericSchoolId ?? existing?.schoolId);
     const data = {

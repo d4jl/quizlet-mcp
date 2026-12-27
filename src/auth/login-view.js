@@ -288,7 +288,7 @@ export class LoginViewHub {
     const record = await this.#readRecord();
     if (!record || !safeEqual(record.attemptId, attemptId)) return { access: "none", state: "none" };
     if (this.#expired(record)) return { access: "expired", state: "expired" };
-    const derived = this.#deriveState(await this.#readState(), this.#snapshot());
+    const derived = this.#deriveState(await this.#readState(), this.#snapshot(), record);
     return { access: "full", state: derived.state };
   }
 
@@ -304,7 +304,7 @@ export class LoginViewHub {
     if (!grantOk || !attemptOk) return { access: "denied", state: "none", frame: null };
     if (this.#expired(record)) return { access: "expired", state: "expired", frame: null };
 
-    const derived = this.#deriveState(await this.#readState(), this.#snapshot());
+    const derived = this.#deriveState(await this.#readState(), this.#snapshot(), record);
     if (derived.state !== "signing_in") {
       return {
         access: "full",
@@ -393,7 +393,7 @@ export class LoginViewHub {
     if (!grantOk || !attemptOk) return { access: "denied", input: "refused", applied: 0 };
     if (this.#expired(record)) return { access: "expired", input: "refused", applied: 0 };
 
-    const derived = this.#deriveState(await this.#readState(), this.#snapshot());
+    const derived = this.#deriveState(await this.#readState(), this.#snapshot(), record);
     if (derived.state !== "signing_in") {
       return { access: "full", state: derived.state, input: "refused", applied: 0 };
     }
@@ -479,7 +479,7 @@ export class LoginViewHub {
    * @param {any} snap
    * @returns {{ state: string, reason: string | null }}
    */
-  #deriveState(state, snap) {
+  #deriveState(state, snap, record = null) {
     const session = state?.session ?? {};
     const login = state?.login ?? {};
     const persistedStatus = typeof login.status === "string" ? login.status : null;
@@ -487,6 +487,18 @@ export class LoginViewHub {
     const snapStatus = typeof snap?.status === "string" ? snap.status : null;
     const snapUsable = Boolean(snap && snapStatus && snapStatus !== "idle");
     const terminal = ["failed", "timeout", "cancelled"];
+
+    // A view opened for an earlier sign-in attempt must not drive or observe a different attempt.
+    const recordAttempt = typeof record?.attemptId === "string" && record.attemptId ? record.attemptId : null;
+    const persistedAttempt = typeof login.attemptId === "string" && login.attemptId ? login.attemptId : null;
+    const snapAttempt = typeof snap?.attemptId === "string" && snap.attemptId ? snap.attemptId : null;
+    if (
+      recordAttempt &&
+      ((persistedAttempt && persistedAttempt !== recordAttempt) ||
+        (snapUsable && snapAttempt && snapAttempt !== recordAttempt))
+    ) {
+      return { state: "cancelled", reason: "This sign-in view is no longer active." };
+    }
 
     if (session.authenticated) {
       const liveAuthed = snapUsable && snapStatus === "authenticated";

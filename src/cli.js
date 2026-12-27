@@ -3,6 +3,7 @@ import { getPackageVersion, loadConfig } from "./config.js";
 import { ErrorCode, QuizletError } from "./errors.js";
 import { createRuntime } from "./runtime.js";
 import { LOGIN_MESSAGES, logoutLocal } from "./tools/auth.js";
+import { remoteRequestNeedsConfirm } from "./tools/remote.js";
 
 export const USAGE = `quizlet — unofficial Quizlet CLI (part of @d4jl/quizlet-mcp)
 
@@ -111,7 +112,17 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     rejectUnknownOptions(command, options);
 
     const config = loadConfig(env);
-    const runtime = await createRuntime(config);
+    let runtime;
+    try {
+      runtime = await createRuntime(config);
+    } catch (error) {
+      // `status` and `logout` must still work when an explicitly requested keyring backend is unavailable.
+      if ((command === "logout" || command === "status") && config.storage === "keyring") {
+        runtime = await createRuntime({ ...config, storage: "file" });
+      } else {
+        throw error;
+      }
+    }
 
     if (command === "login") {
       const timeoutSeconds = options.timeoutSeconds
@@ -158,8 +169,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       if (body !== undefined && method === "GET") {
         throw new QuizletError("GET requests cannot include a body.", { code: ErrorCode.INVALID_ARGUMENT });
       }
-      const mutating = method !== "GET" || /[?&]_method=/i.test(options.path);
-      if (mutating && options.confirm !== "true") {
+      if (remoteRequestNeedsConfirm({ method, path: options.path }) && options.confirm !== "true") {
         throw new QuizletError("Remote mutations require --confirm true.", { code: ErrorCode.INVALID_ARGUMENT });
       }
       const result = await runtime.client.request(options.path, { method, ...(body !== undefined ? { body } : {}) });

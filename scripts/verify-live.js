@@ -1,7 +1,7 @@
 // Opt-in live smoke test against the real Quizlet web API using an existing saved session.
 // Usage:
-//   QUIZLIVE=1 node scripts/verify-live.js            (read-only checks)
-//   QUIZLIVE=1 node scripts/verify-live.js --write    (also scratch create/delete cycle)
+//   QUIZLET_LIVE=1 node scripts/verify-live.js            (read-only checks)
+//   QUIZLET_LIVE=1 node scripts/verify-live.js --write    (also scratch create/delete cycle)
 // Run `quizlet login` first. Without --write nothing is created or changed on Quizlet.
 import { loadConfig } from "../src/config.js";
 import { createRuntime } from "../src/runtime.js";
@@ -11,7 +11,7 @@ if (!["1", "true", "yes"].includes(live)) {
   console.error("Refusing to run: set QUIZLET_LIVE=1 to run the live smoke test against your Quizlet account.");
   process.exit(2);
 }
-if (String(process.env.QUIZLET_MOCK || "").toLowerCase() === "1") {
+if (["1", "true", "yes"].includes(String(process.env.QUIZLET_MOCK || "").toLowerCase())) {
   console.error("Refusing to run: QUIZLET_MOCK is set.");
   process.exit(2);
 }

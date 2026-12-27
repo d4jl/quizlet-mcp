@@ -49,7 +49,7 @@
   {
     "name": "auth_logout",
     "title": "Sign out of Quizlet",
-    "description": "Clear the locally saved Quizlet session, cancel any pending sign-in, and delete the dedicated Chrome profile and login attempts. Does not sign the user out of Quizlet's website itself, and requires no browser.",
+    "description": "Clear the locally saved Quizlet session (OS keyring and file fallback), cancel any pending sign-in, delete the dedicated Chrome profile, and invalidate any open sign-in view. Does not sign the user out of Quizlet's website itself, and requires no browser. Requires confirm: true.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -58,7 +58,16 @@
     },
     "inputSchema": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "confirm"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -107,21 +116,25 @@
         },
         "term": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 4000
         },
         "definition": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 4000
         },
         "termRichText": {
           "minItems": 1,
+          "maxItems": 200,
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "text": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "maxLength": 4000
               },
               "bold": {
                 "type": "boolean"
@@ -149,13 +162,15 @@
         },
         "definitionRichText": {
           "minItems": 1,
+          "maxItems": 200,
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "text": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "maxLength": 4000
               },
               "bold": {
                 "type": "boolean"
@@ -285,13 +300,15 @@
         },
         "termRichText": {
           "minItems": 1,
+          "maxItems": 200,
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "text": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "maxLength": 4000
               },
               "bold": {
                 "type": "boolean"
@@ -319,13 +336,15 @@
         },
         "definitionRichText": {
           "minItems": 1,
+          "maxItems": 200,
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "text": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "maxLength": 4000
               },
               "bold": {
                 "type": "boolean"
@@ -397,27 +416,32 @@
         },
         "cards": {
           "minItems": 1,
+          "maxItems": 500,
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "term": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "maxLength": 4000
               },
               "definition": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "maxLength": 4000
               },
               "termRichText": {
                 "minItems": 1,
+                "maxItems": 200,
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
                     "text": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "maxLength": 4000
                     },
                     "bold": {
                       "type": "boolean"
@@ -445,13 +469,15 @@
               },
               "definitionRichText": {
                 "minItems": 1,
+                "maxItems": 200,
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
                     "text": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "maxLength": 4000
                     },
                     "bold": {
                       "type": "boolean"
@@ -1349,7 +1375,7 @@
   {
     "name": "login_view_attach",
     "title": "Attach to Quizlet sign-in view",
-    "description": "App-only: exchange the sign-in view's one-time open id for a polling grant. Returns the grant only in _meta, never in the text content.",
+    "description": "App-only: exchange the sign-in view's short-lived open id for a polling grant. Returns the grant only in _meta, never in the text content.",
     "annotations": {
       "readOnlyHint": true,
       "openWorldHint": false
@@ -1773,7 +1799,7 @@
   {
     "name": "set_create",
     "title": "Create Quizlet set",
-    "description": "Create an empty Quizlet study set as a draft. Requires confirm: true. Quizlet requires at least two cards before a set can be published, so use set_create_with_cards with publication 'published' to create and publish in one step.",
+    "description": "Create an empty Quizlet study set as a draft. Requires confirm: true. Quizlet requires at least two cards before a set can be published, so use set_create_with_cards with publication 'published' to create and publish in one step. Visibility defaults to accessType 2 (Everyone); pass accessType 0 for Just me.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1785,10 +1811,12 @@
       "properties": {
         "title": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 300
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 5000
         },
         "wordLang": {
           "default": "en",
@@ -1849,7 +1877,7 @@
   {
     "name": "set_create_with_cards",
     "title": "Create Quizlet set with cards",
-    "description": "Create a Quizlet study set and all of its cards in one call; the cards are saved in a single batch request. Cards may use termRichText/definitionRichText (bold, italic, underline, highlight yellow/blue/purple). Set publication to 'published' to publish immediately (requires at least two cards); draft otherwise. Requires confirm: true.",
+    "description": "Create a Quizlet study set and all of its cards in one call; the cards are saved in a single batch request. Cards may use termRichText/definitionRichText (bold, italic, underline, highlight yellow/blue/purple). Set publication to 'published' to publish immediately (requires at least two cards); draft otherwise. Visibility defaults to accessType 2 (Everyone); pass accessType 0 for Just me. Requires confirm: true.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1861,10 +1889,12 @@
       "properties": {
         "title": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 300
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 5000
         },
         "wordLang": {
           "default": "en",
@@ -1905,27 +1935,32 @@
         },
         "cards": {
           "minItems": 1,
+          "maxItems": 500,
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "term": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "maxLength": 4000
               },
               "definition": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "maxLength": 4000
               },
               "termRichText": {
                 "minItems": 1,
+                "maxItems": 200,
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
                     "text": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "maxLength": 4000
                     },
                     "bold": {
                       "type": "boolean"
@@ -1953,13 +1988,15 @@
               },
               "definitionRichText": {
                 "minItems": 1,
+                "maxItems": 200,
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
                     "text": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "maxLength": 4000
                     },
                     "bold": {
                       "type": "boolean"
@@ -2181,10 +2218,12 @@
         },
         "title": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 300
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 5000
         },
         "wordLang": {
           "type": "string",
@@ -2315,7 +2354,8 @@
           "type": "boolean"
         },
         "response": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 4000
         }
       },
       "required": [

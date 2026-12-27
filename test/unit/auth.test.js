@@ -11,7 +11,13 @@ import {
   createSessionStore,
   isKeyringAvailable,
 } from "../../src/auth/session-store.js";
-import { CdpConnection, listPageTargets, readDevToolsActivePort, withCdpConnection } from "../../src/auth/cdp.js";
+import {
+  CdpConnection,
+  listPageTargets,
+  readDevToolsActivePort,
+  safeDevToolsWebSocketUrl,
+  withCdpConnection,
+} from "../../src/auth/cdp.js";
 import { closeChrome, findChromePath, isProcessAlive, isQuizletHostname } from "../../src/auth/browser.js";
 import { LoginManager } from "../../src/auth/login-manager.js";
 
@@ -907,4 +913,21 @@ test("LoginManager ignores non-Quizlet, non-HTTPS, and non-page targets", async 
   assert.equal(await harness.sessionStore.get(), null);
   assert.equal(harness.client.calls?.length ?? 0, 0);
   assert.equal(harness.browser.closeCalls.length, 1);
+});
+
+test("safeDevToolsWebSocketUrl only accepts loopback ws URLs on the expected port", () => {
+  assert.equal(
+    safeDevToolsWebSocketUrl("ws://127.0.0.1:5555/devtools/page/1", 5555),
+    "ws://127.0.0.1:5555/devtools/page/1",
+  );
+  assert.equal(
+    safeDevToolsWebSocketUrl("ws://localhost:5555/devtools/browser/x", 5555),
+    "ws://localhost:5555/devtools/browser/x",
+  );
+  assert.equal(safeDevToolsWebSocketUrl("ws://127.0.0.1:5556/devtools/page/1", 5555), undefined);
+  assert.equal(safeDevToolsWebSocketUrl("ws://evil.example:5555/devtools/page/1", 5555), undefined);
+  assert.equal(safeDevToolsWebSocketUrl("wss://127.0.0.1:5555/devtools/page/1", 5555), undefined);
+  assert.equal(safeDevToolsWebSocketUrl("ws://127.0.0.1:5555/other", 5555), undefined);
+  assert.equal(safeDevToolsWebSocketUrl("not a url", 5555), undefined);
+  assert.equal(safeDevToolsWebSocketUrl(undefined, 5555), undefined);
 });

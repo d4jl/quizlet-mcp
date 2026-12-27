@@ -5,7 +5,7 @@
 [![CI](https://github.com/d4jl/quizlet-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/d4jl/quizlet-mcp/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-`@d4jl/quizlet-mcp` is an unofficial MCP (Model Context Protocol) server and CLI for Quizlet. It runs locally on your machine, speaks MCP over stdio, and acts on Quizlet through a browser session you create yourself by signing in to your own account. Your agent can list, search, create, copy, and edit sets and cards, manage images, folders, classes, and schools, and run local study sessions — without your password ever being stored or passed to the model.
+`@d4jl/quizlet-mcp` is an unofficial MCP (Model Context Protocol) server and CLI for Quizlet. It runs locally on your machine, speaks MCP over stdio, and acts on Quizlet through a browser session you create yourself by signing in to your own account. Your agent can list, search, create, copy, and edit sets and cards, manage images, folders, classes, and schools, and run local study sessions — without storing your password on disk.
 
 > Unofficial project. Not affiliated with, sponsored by, or endorsed by Quizlet, Inc. 'Quizlet' is a trademark of Quizlet, Inc. and is used only to describe interoperability. Use your own account; you must comply with Quizlet's Terms of Service and your school's academic-integrity policy. Quizlet may change or block its endpoints at any time. Provided as is, without warranty.
 
@@ -17,7 +17,7 @@ Once the server is connected and you have signed in, you can ask in plain langua
 - "Find my 'Spanish 101' set, copy it as 'Spanish 101 – Midterm', and add the five new words to the copy." → `sets_search`, `set_copy`, `cards_add`
 - "Upload ./diagram.png and attach it to the definition side of the first card in set 123456789, then start a multiple-choice study session on that set." → `cards_list`, `image_upload_and_attach`, `study_start`
 
-Every change to Quizlet still needs an explicit `confirm: true` in the tool call, so the model cannot modify your account silently.
+Every tool that changes Quizlet (and `auth_logout`) requires `confirm: true`, and destructive tools carry MCP `destructiveHint` annotations. `confirm` is supplied by the model, so it is an intent guard rather than a security boundary — your MCP client's tool-approval prompt is what actually stops the model from changing your account on its own, so keep approvals on for write tools.
 
 ## Install
 
@@ -86,9 +86,10 @@ If the package is not installed globally, run the same commands with `npx -y -p 
 
 In clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (such as Claude Desktop, Claude web, ChatGPT, VS Code Copilot, Cursor, Goose, Postman, and MCP Inspector), `open_login` shows the Quizlet sign-in inside a chat view instead of switching to a separate window. The view streams screenshots of the dedicated sign-in Chrome window and forwards your clicks, scrolling, keystrokes, typing, and paste to it. You still sign in to Quizlet itself, and no password is stored. When the view says "Signed in", retry the original request.
 
+- **Typing in the view passes through the MCP server.** Keystrokes and pasted text become `login_view_input` tool arguments (never logged or persisted by the server) before being forwarded to the dedicated Chrome window. If you want your password to stay only inside Chrome, use `auth_login` or `quizlet login` instead.
 - **Clients without MCP Apps support** (for example Claude Code or OpenCode) cannot render the view; `open_login` then falls back to the normal `auth_login` Chrome-window flow.
 - **ChatGPT desktop app / Codex host:** local MCP Apps rendering is behind Codex's under-development `enable_mcp_apps` flag. Add `[features]` with `enable_mcp_apps = true` to `~/.codex/config.toml` (or run `codex features enable enable_mcp_apps`) and restart the app. Without it the client does not advertise MCP Apps to local MCP servers, and `open_login` uses the Chrome-window fallback above.
-- **App-only helpers.** The view talks to three tools that are hidden from the model and callable only from the app: `login_view_attach`, `login_view_frame`, and `login_view_input`. The one-time open id from `open_login` is exchanged for a short-lived polling grant (valid for 30 minutes, replaced by each new `open_login`, and cleared by `auth_logout`); the grant is passed only in tool metadata, never in model-visible text. Grant state is kept in `login-view.json` so the separate server processes a desktop host may use for model calls and view calls share the same sign-in.
+- **App-only helpers.** The view talks to three tools that are marked app-only for the host: `login_view_attach`, `login_view_frame`, and `login_view_input`. The short-lived open id from `open_login` is exchanged for a polling grant (valid for 30 minutes, replaced by each new `open_login`, and cleared by `auth_logout`); the grant is passed only in tool metadata, never in model-visible text. App-only visibility is enforced by the host, so see [SECURITY.md](SECURITY.md#security-model-and-known-limitations) for the trust model. Grant state is kept in `login-view.json` so the separate server processes a desktop host may use for model calls and view calls share the same sign-in.
 - **If the view does not load or reports that it could not open the sign-in.** Update to the latest package and restart the client; if it still fails (some hosts or older builds cannot attach app views to local stdio servers), use `auth_login` instead.
 
 ### Environment variables
@@ -117,19 +118,21 @@ Everything is kept in `~/.quizlet-mcp/` (override with `QUIZLET_DATA_DIR`):
 
 - **OS credential store first.** The session is stored through the optional `@napi-rs/keyring` package when it is installed and loads (macOS Keychain, Windows Credential Manager, Linux Secret Service), under the service `quizlet-mcp` and account `session`. If the module is not available — for example, optional dependencies were skipped — the session is stored in `session.json` instead. On Linux, if the module loads but no Secret Service is reachable, set `QUIZLET_SESSION_STORAGE=file` to use `session.json`.
 - **No password storage.** Sign-in happens only in the Chrome window; only the resulting session is saved.
+- **Profile cookies.** The dedicated Chrome profile in `profile/` keeps Quizlet cookies on disk until `quizlet logout` / `auth_logout` removes it, even when the session itself is stored in the OS keyring.
 - **Windows note.** `session.json` protection relies on the ACL of your user profile.
-- **Logout.** `quizlet logout` (or `auth_logout`) deletes the stored session and the `profile/` directory and marks the local state as signed out. It works offline and does not need Chrome.
+- **Logout.** `quizlet logout` (or `auth_logout` with `confirm: true`) clears the saved session from the OS keyring and `session.json`, deletes `profile/` and `login-view.json`, and marks the local state as signed out. It works offline and does not need Chrome.
 
 ## Privacy
 
 - Runs locally on your machine as a stdio process launched by your MCP client. There is no hosted backend.
 - No telemetry, analytics, or usage reporting.
-- Network requests go only to `quizlet.com`: tool calls send your saved session only to Quizlet, and during sign-in Chrome loads Quizlet's pages and their assets and CDN resources.
+- The server sends requests only to `quizlet.com`; tool calls send your saved session only to Quizlet. During sign-in, Chrome loads Quizlet's pages and the resources they pull in (for example Quizlet's asset CDN and Cloudflare's challenge script), and like any Chrome window it may contact Google's own background services.
 - Your session never leaves your machine except as part of requests sent to Quizlet.
+- The in-chat sign-in view is served from a local MCP resource with the bundled `@modelcontextprotocol/ext-apps` client inlined; it makes no network requests of its own.
 
 ## Tool reference
 
-Every tool is listed below. The server exposes 46 model-visible tools, plus 3 app-only tools (`login_view_attach`, `login_view_frame`, `login_view_input`) that only the in-chat sign-in view calls — 49 tools in total. Remote mutations from the MCP server require `confirm: true` in the tool arguments; read-only tools and the local `study_*` tools do not.
+Every tool is listed below. The server exposes 46 model-visible tools, plus 3 app-only tools (`login_view_attach`, `login_view_frame`, `login_view_input`) that only the in-chat sign-in view calls — 49 tools in total. Mutating tools (including `auth_logout`) require `confirm: true`; read-only tools and the local `study_*` tools do not. See [Confirmations and errors](#confirmations-and-errors) for what `confirm` does and does not guarantee.
 
 ### Auth & session
 
@@ -138,7 +141,7 @@ Every tool is listed below. The server exposes 46 model-visible tools, plus 3 ap
 | `auth_login` | Opens a dedicated Chrome window for manual Quizlet sign-in; waits briefly, then continues in the background. |
 | `open_login` | Shows the Quizlet sign-in inside the chat in MCP Apps clients (streaming screenshots and forwarding input); falls back to `auth_login` when the client cannot render the view. |
 | `auth_status` | Reports local session state; no network and no browser. |
-| `auth_logout` | Clears the saved session and the dedicated Chrome profile. |
+| `auth_logout` | Clears the saved session (keyring and file fallback), the dedicated Chrome profile, and any open sign-in view. Requires `confirm: true`. |
 
 ### Sets
 
@@ -147,8 +150,8 @@ Every tool is listed below. The server exposes 46 model-visible tools, plus 3 ap
 | `sets_list` | Lists sets owned by your Quizlet account. |
 | `sets_search` | Searches public Quizlet sets by keyword. |
 | `set_get` | Gets a set's details; set `includeCards` to also return its cards. |
-| `set_create` | Creates an empty draft set (Quizlet requires at least two cards before publishing). |
-| `set_create_with_cards` | Creates a set and all of its cards in one call, sending the cards as a single batch request; can publish immediately. |
+| `set_create` | Creates an empty draft set (Quizlet requires at least two cards before publishing). Visibility defaults to Everyone (`accessType: 2`); pass `accessType: 0` for Just me. |
+| `set_create_with_cards` | Creates a set and all of its cards in one call, sending the cards as a single batch request; can publish immediately. Visibility defaults to Everyone (`accessType: 2`); pass `accessType: 0` for Just me. |
 | `set_update` | Changes a set's title, description, languages, or visibility. |
 | `set_publish` | Publishes a draft set (Quizlet requires at least two cards). |
 | `set_unpublish` | Hides a published set by making it private (`accessType: 0`, "Just me"). Quizlet's API cannot clear the published timestamp, so this does not revert the set to a draft. |
@@ -216,7 +219,7 @@ Every tool is listed below. The server exposes 46 model-visible tools, plus 3 ap
 | `study_status` | Shows progress and the current card of a study session. |
 | `study_end` | Ends a study session early; progress so far stays in the local session file. |
 
-Study sessions keep progress only in `study-sessions.json`. They do not create a local copy of the set or sync progress with Quizlet.
+Study sessions keep a local copy of the session's cards (term, definition, image URLs) and answers in `study-sessions.json` (`0600` on macOS and Linux; up to 100 sessions, completed ones pruned after 7 days). They never sync progress with Quizlet.
 
 ### Advanced
 
@@ -230,7 +233,7 @@ Study sessions keep progress only in `study-sessions.json`. They do not create a
 
 ## Confirmations and errors
 
-**Confirmations.** Every remote mutation requires `confirm: true` when called through MCP, or `--confirm true` on the CLI. A mutation call without confirmation is refused before anything is sent to Quizlet. `remote_request` requires `confirm: true` for any non-GET method and for any request that carries a `_method` override. On the CLI, the equivalent advanced escape hatch is `quizlet raw --path /webapi/... [--method POST --body '{...}'] --confirm true`.
+**Confirmations.** Every mutating tool requires `confirm: true` when called through MCP (including `auth_logout`), or `--confirm true` for `quizlet raw` on the CLI; a call without confirmation is refused before anything is sent. `remote_request` requires `confirm: true` for any non-GET method and for any path carrying a `_method` override (including URL-encoded forms). Note that the model supplies `confirm` itself: it prevents accidental calls and signals intent, but user approval comes from your MCP client's tool-approval flow, so keep those prompts enabled for write tools. On the CLI, the equivalent advanced escape hatch is `quizlet raw --path /webapi/... [--method POST --body '{...}'] --confirm true`.
 
 **Errors.** Tool failures are returned as MCP tool results with `isError: true` and a machine-readable code in `_meta["quizlet-mcp/error"]`:
 
@@ -255,7 +258,7 @@ Study sessions keep progress only in `study-sessions.json`. They do not create a
 | `upstream_error` | Quizlet returned an unexpected error. |
 | `internal` | An unexpected local error occurred. |
 
-Error messages never include session cookies, tokens, or raw upstream HTML.
+Error messages never include session cookies or tokens; upstream Quizlet error details are stripped of markup and length-capped.
 
 ## Adding many cards at once
 
@@ -308,7 +311,7 @@ No. You type your password only into Quizlet's own sign-in page in the dedicated
 
 ### Does it collect telemetry?
 
-No. There is no analytics or usage reporting. The server runs locally and only contacts `quizlet.com`.
+No. There is no analytics or usage reporting. The MCP server runs locally and only contacts `quizlet.com` (see [Privacy](#privacy) for what the sign-in Chrome window loads).
 
 ### Where is my data, and how do I remove it?
 

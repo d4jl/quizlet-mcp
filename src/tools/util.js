@@ -77,7 +77,7 @@ export const highlightSchema = z.enum(["yellow", "blue", "purple"]);
 export const richTextSchema = z
   .array(
     z.object({
-      text: z.string().min(1),
+      text: z.string().min(1).max(4000),
       bold: z.boolean().optional(),
       italic: z.boolean().optional(),
       underline: z.boolean().optional(),
@@ -85,12 +85,13 @@ export const richTextSchema = z
     }),
   )
   .min(1)
+  .max(200)
   .describe("Formatted segments: bold, italic, underline, highlight (yellow/blue/purple).");
 
 export const cardInputSchema = z
   .object({
-    term: z.string().min(1).optional(),
-    definition: z.string().min(1).optional(),
+    term: z.string().min(1).max(4000).optional(),
+    definition: z.string().min(1).max(4000).optional(),
     termRichText: richTextSchema.optional(),
     definitionRichText: richTextSchema.optional(),
     rank: z.number().int().nonnegative().optional(),

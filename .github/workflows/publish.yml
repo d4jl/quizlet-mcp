@@ -1,26 +1,56 @@
 name: Publish
 
+# Tag pushes only: a release is cut from a `vX.Y.Z` tag whose version matches package.json.
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: publish-${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Publish to npm
+  verify:
+    name: Verify (tests)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Test
+        run: npm test
+
+  publish:
+    name: Publish to npm
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Trusted publishing (OIDC) is granted only to this job, which never runs the test suite or
+    # dependency lifecycle scripts. Configure this repository and workflow (publish.yml) as a
+    # trusted publisher for @d4jl/quizlet-mcp on npmjs.com. No NODE_AUTH_TOKEN or repository
+    # secrets are used.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -29,11 +59,8 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Test
-        run: npm test
+      - name: Install dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts
 
       - name: Verify tag matches package.json version
         run: |
@@ -41,20 +68,13 @@ jobs:
           import { readFileSync } from "node:fs";
           const { version } = JSON.parse(readFileSync("package.json", "utf8"));
           const ref = process.env.GITHUB_REF ?? "";
-          if (!ref.startsWith("refs/tags/")) {
-            console.log(`Not a tag ref (${ref}); skipping tag/version check.`);
-            process.exit(0);
-          }
-          const tag = ref.slice("refs/tags/".length);
+          const tag = ref.startsWith("refs/tags/") ? ref.slice("refs/tags/".length) : "";
           if (tag !== `v${version}`) {
-            console.error(`Tag ${tag} does not match package.json version v${version}`);
+            console.error(`Tag ${tag || "(none)"} does not match package.json version v${version}`);
             process.exit(1);
           }
           console.log(`Tag ${tag} matches package.json version ${version}`);
           '
 
-      # Trusted publishing via GitHub OIDC: no NODE_AUTH_TOKEN or repository secrets
-      # are used. Configure this repository and workflow (publish.yml) as a trusted
-      # publisher for @d4jl/quizlet-mcp on npmjs.com.
       - name: Publish to npm
         run: npm publish

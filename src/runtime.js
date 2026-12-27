@@ -35,6 +35,9 @@ export async function createRuntime(config = loadConfig()) {
       loginManager,
       loginViewHub,
       profileDir: config.profileDir,
+      sessionFile: config.sessionFile,
+      loginViewFile: config.loginViewFile,
+      mock: true,
       defaultWaitSeconds: config.defaultWaitSeconds,
       maxWaitSeconds: config.maxWaitSeconds,
     };
@@ -66,6 +69,9 @@ export async function createRuntime(config = loadConfig()) {
     loginManager,
     loginViewHub,
     profileDir: config.profileDir,
+    sessionFile: config.sessionFile,
+    loginViewFile: config.loginViewFile,
+    mock: false,
     defaultWaitSeconds: config.defaultWaitSeconds,
     maxWaitSeconds: config.maxWaitSeconds,
   };

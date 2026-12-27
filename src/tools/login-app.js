@@ -112,7 +112,7 @@ export function registerLoginAppTools(server, runtime) {
     {
       title: "Attach to Quizlet sign-in view",
       description:
-        "App-only: exchange the sign-in view's one-time open id for a polling grant. Returns the grant only in _meta, never in the text content.",
+        "App-only: exchange the sign-in view's short-lived open id for a polling grant. Returns the grant only in _meta, never in the text content.",
       inputSchema: z.object({
         attemptId: z.string().min(1).max(64),
         openId: z.string().min(1).max(64),

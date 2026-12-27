@@ -269,6 +269,9 @@ export async function closeChrome({ pid, port, wsPath, WebSocketImpl, timeoutMs 
       }
     }
 
+    // A graceful Browser.close was accepted; don't risk killing an unrelated process if the PID was reused.
+    if (closed) return { closed: true };
+
     if (pid && isProcessAlive(pid)) {
       try {
         if (process.platform === "win32") {

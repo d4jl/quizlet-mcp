@@ -77,10 +77,10 @@ export function registerSetTools(server, { client }) {
       name: "set_create",
       title: "Create Quizlet set",
       description:
-        "Create an empty Quizlet study set as a draft. Requires confirm: true. Quizlet requires at least two cards before a set can be published, so use set_create_with_cards with publication 'published' to create and publish in one step.",
+        "Create an empty Quizlet study set as a draft. Requires confirm: true. Quizlet requires at least two cards before a set can be published, so use set_create_with_cards with publication 'published' to create and publish in one step. Visibility defaults to accessType 2 (Everyone); pass accessType 0 for Just me.",
       inputSchema: {
-        title: z.string().min(1),
-        description: z.string().optional(),
+        title: z.string().min(1).max(300),
+        description: z.string().max(5000).optional(),
         wordLang: z.string().min(2).max(12).default("en"),
         defLang: z.string().min(2).max(12).default("en"),
         publication: z.enum(["draft", "published"]).default("draft"),
@@ -116,15 +116,15 @@ export function registerSetTools(server, { client }) {
       name: "set_create_with_cards",
       title: "Create Quizlet set with cards",
       description:
-        "Create a Quizlet study set and all of its cards in one call; the cards are saved in a single batch request. Cards may use termRichText/definitionRichText (bold, italic, underline, highlight yellow/blue/purple). Set publication to 'published' to publish immediately (requires at least two cards); draft otherwise. Requires confirm: true.",
+        "Create a Quizlet study set and all of its cards in one call; the cards are saved in a single batch request. Cards may use termRichText/definitionRichText (bold, italic, underline, highlight yellow/blue/purple). Set publication to 'published' to publish immediately (requires at least two cards); draft otherwise. Visibility defaults to accessType 2 (Everyone); pass accessType 0 for Just me. Requires confirm: true.",
       inputSchema: {
-        title: z.string().min(1),
-        description: z.string().optional(),
+        title: z.string().min(1).max(300),
+        description: z.string().max(5000).optional(),
         wordLang: z.string().min(2).max(12).default("en"),
         defLang: z.string().min(2).max(12).default("en"),
         publication: z.enum(["draft", "published"]).default("draft"),
         accessType: accessTypeSchema.optional(),
-        cards: z.array(cardInputSchema).min(1),
+        cards: z.array(cardInputSchema).min(1).max(500),
         confirm: confirmSchema,
       },
       annotations: WRITE,
@@ -154,8 +154,8 @@ export function registerSetTools(server, { client }) {
       inputSchema: z
         .object({
           setId: positiveId("Quizlet study set ID."),
-          title: z.string().min(1).optional(),
-          description: z.string().optional(),
+          title: z.string().min(1).max(300).optional(),
+          description: z.string().max(5000).optional(),
           wordLang: z.string().min(2).max(12).optional(),
           defLang: z.string().min(2).max(12).optional(),
           accessType: accessTypeSchema.optional(),

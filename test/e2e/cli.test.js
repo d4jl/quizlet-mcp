@@ -59,6 +59,10 @@ test("CLI help, version, auth flow and raw command in mock mode", async (t) => {
   const rawBadPath = await runCli(["raw", "--path", "//evil.example/x"], env);
   assert.equal(rawBadPath.code, 1);
 
+  const rawEncodedOverride = await runCli(["raw", "--path", "/webapi/x?%5Fmethod=DELETE"], env);
+  assert.equal(rawEncodedOverride.code, 1);
+  assert.match(rawEncodedOverride.stderr, /confirm/i);
+
   const rawGetBody = await runCli(["raw", "--path", "/x", "--body", '{"a":1}'], env);
   assert.equal(rawGetBody.code, 1);
 

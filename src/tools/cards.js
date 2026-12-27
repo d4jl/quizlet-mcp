@@ -39,7 +39,7 @@ export function registerCardTools(server, { client }) {
         "Add one or more cards to an existing Quizlet study set in a single batch request. Use termRichText/definitionRichText for bold, italic, underline and highlights (yellow/blue/purple); pass plain term/definition for unformatted text. Requires confirm: true.",
       inputSchema: {
         setId: positiveId("Quizlet study set ID."),
-        cards: z.array(cardInputSchema).min(1),
+        cards: z.array(cardInputSchema).min(1).max(500),
         confirm: confirmSchema,
       },
       annotations: WRITE,
@@ -60,8 +60,8 @@ export function registerCardTools(server, { client }) {
         "Add a single card to a Quizlet study set. Use termRichText/definitionRichText for formatting. Requires confirm: true.",
       inputSchema: {
         setId: positiveId("Quizlet study set ID."),
-        term: z.string().min(1).optional(),
-        definition: z.string().min(1).optional(),
+        term: z.string().min(1).max(4000).optional(),
+        definition: z.string().min(1).max(4000).optional(),
         termRichText: richTextSchema.optional(),
         definitionRichText: richTextSchema.optional(),
         rank: z.number().int().nonnegative().optional(),

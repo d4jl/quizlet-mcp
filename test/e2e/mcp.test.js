@@ -208,7 +208,7 @@ test("every MCP tool works end-to-end against the mock runtime", async (t) => {
   assert.equal(remotePost.method, "POST");
 
   // logout
-  assert.equal((await client.call("auth_logout")).loggedOut, true);
+  assert.equal((await client.call("auth_logout", { confirm: true })).loggedOut, true);
   assert.equal((await client.call("auth_status")).authenticated, false);
 });
 
@@ -229,6 +229,18 @@ test("confirm gating, validation and error results", async (t) => {
   });
   assert.equal(methodOverrideNoConfirm.isError, true);
   assert.equal(methodOverrideNoConfirm._meta["quizlet-mcp/error"].code, "invalid_argument");
+
+  // URL-encoded and double-encoded _method overrides must also require confirmation.
+  for (const path of [
+    "/webapi/3.2/sets/1?%5Fmethod=DELETE",
+    "/webapi/3.2/sets/1?%255Fmethod=DELETE",
+    "/webapi/3.2/sets/1?%25255Fmethod=DELETE",
+    "/webapi/3.2/sets/1?x=1&%5fmethod=delete",
+  ]) {
+    const encodedOverride = await client.callRaw("remote_request", { path, method: "GET" });
+    assert.equal(encodedOverride.isError, true, `${path} should require confirm`);
+    assert.equal(encodedOverride._meta["quizlet-mcp/error"].code, "invalid_argument");
+  }
 
   assert.equal((await client.callRaw("remote_request", { path: "//evil.example/x", method: "GET" })).isError, true);
   assert.equal((await client.callRaw("remote_request", { path: "/x", method: "GET", body: { a: 1 } })).isError, true);

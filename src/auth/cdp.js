@@ -84,8 +84,34 @@ export async function listPageTargets(port, { timeoutMs = 5000, fetchImpl = glob
     type: target?.type,
     url: target?.url,
     title: target?.title,
-    webSocketDebuggerUrl: target?.webSocketDebuggerUrl,
+    webSocketDebuggerUrl: safeDevToolsWebSocketUrl(target?.webSocketDebuggerUrl, port),
   }));
+}
+
+const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+
+/**
+ * Only accept a DevTools WebSocket URL that targets the same loopback port and looks like a CDP endpoint.
+ * This prevents a stale/tampered /json/list response from pointing frame/input traffic at another host or port.
+ * @param {unknown} value
+ * @param {number} expectedPort
+ * @returns {string | undefined}
+ */
+export function safeDevToolsWebSocketUrl(value, expectedPort) {
+  if (typeof value !== "string" || value === "") return undefined;
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol !== "ws:") return undefined;
+  if (!LOOPBACK_HOSTNAMES.has(parsed.hostname.toLowerCase())) return undefined;
+  const urlPort = parsed.port ? Number(parsed.port) : 80;
+  const port = Number(expectedPort);
+  if (Number.isInteger(port) && port > 0 && urlPort !== port) return undefined;
+  if (!parsed.pathname.startsWith("/devtools/")) return undefined;
+  return value;
 }
 
 /**

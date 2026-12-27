@@ -42,8 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Hardened the HTTP client: same-origin-only redirects without forwarding credentials to other origins, request timeouts, response size caps, and error messages redacted of cookies, tokens, and raw upstream HTML.
-- Hardened image handling: uploads validate file extension, magic bytes, and size; study-card images are fetched over HTTPS from Quizlet hosts only, with a content-type allowlist and a size cap.
+- Hardened the HTTP client: same-origin-only redirects without forwarding credentials to other origins, request timeouts, a 10 MB response size cap, and error messages redacted of cookies and tokens with upstream error details stripped of markup and length-capped.
+- Hardened image handling: uploads validate file contents (magic bytes), extension, and a 10 MB size cap; study cards expose Quizlet's image URLs as text and the server never downloads them.
+- Security review fixes: canonicalized `_method` override detection (including URL-encoded forms) for `remote_request` / `quizlet raw` confirmation; `auth_logout` now requires `confirm: true` and clears both keyring and file session backends; DevTools WebSocket URLs are restricted to loopback on the expected port; sign-in views are bound to their login attempt; `updateClass` aborts instead of writing blank fields when the existing class cannot be read; publish workflow separates OIDC publishing from tests and runs only on `v*` tags.
 - Hardened path handling for `remote_request` (relative same-origin API paths only) and Chrome session capture (strict Quizlet host check for cookies).
 - Card and set updates now merge with existing data before saving, preserving rich text and images on both sides; empty updates are rejected; a failed `set_create_with_cards` rolls back the set it created.
 - `logout` works offline without Chrome and removes the dedicated Chrome profile; failed or timed-out sign-ins leave the previously saved session untouched.

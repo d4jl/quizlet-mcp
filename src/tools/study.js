@@ -36,7 +36,7 @@ export function registerStudyTools(server, { client, studyStore }) {
         .object({
           sessionId: sessionIdSchema,
           correct: z.boolean().optional(),
-          response: z.string().optional(),
+          response: z.string().max(4000).optional(),
         })
         .refine((args) => typeof args.correct === "boolean" || typeof args.response === "string", {
           message: "Provide either correct (boolean) or response (string).",

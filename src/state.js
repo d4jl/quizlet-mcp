@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { ErrorCode, QuizletError } from "./errors.js";
 
 export const DEFAULT_STATE = Object.freeze({
   v: 1,
@@ -175,6 +176,13 @@ export class StateStore {
   }
 
   async #acquireLock() {
+    try {
+      await fs.mkdir(path.dirname(this.lockPath), { recursive: true, mode: 0o700 });
+    } catch (error) {
+      throw new QuizletError(`Could not create the state directory: ${error?.message ?? error}`, {
+        code: ErrorCode.INTERNAL,
+      });
+    }
     const deadline = Date.now() + LOCK_TIMEOUT_MS;
     for (;;) {
       try {
@@ -182,7 +190,12 @@ export class StateStore {
         await handle.close();
         return true;
       } catch (error) {
-        if (error?.code !== "EEXIST") return false;
+        if (error?.code !== "EEXIST") {
+          // Never fall through to an unlocked write when the lock file cannot be created.
+          throw new QuizletError(`Could not lock the state file: ${error?.message ?? error}`, {
+            code: ErrorCode.INTERNAL,
+          });
+        }
       }
       try {
         const info = await fs.stat(this.lockPath);

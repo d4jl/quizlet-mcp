@@ -30,16 +30,24 @@ Please include:
 
 If you believe your own session or credentials were exposed, run `quizlet logout` (or call `auth_logout`) to clear the local session and profile, sign out of Quizlet in your browser, and change your Quizlet password if you think it was compromised.
 
+## Security model and known limitations
+
+- **`confirm: true` is an intent guard, not a user-approval boundary.** It is an argument the model supplies. A host that lets the model call write tools autonomously also lets it pass `confirm: true`, so real approval comes from the MCP host/client (for example a per-tool approval prompt) or from the user reviewing actions. Write tools carry `readOnlyHint: false` and destructive tools carry `destructiveHint: true` annotations to help hosts gate them.
+- **App-only sign-in view tools rely on the host.** `login_view_attach`, `login_view_frame`, and `login_view_input` are marked `_meta.ui.visibility: ["app"]` and `login_view_frame` / `login_view_input` require a 256-bit grant created through `open_login` (valid for 30 minutes, replaced by each new `open_login`, cleared by `auth_logout`). App-only visibility is not access control: hosts must keep those tools and `_meta` away from the model. The server is designed for a trusted local stdio connection only and has no HTTP transport.
+- **In-chat sign-in forwards keystrokes through the MCP server.** Text typed or pasted into the MCP Apps sign-in view is sent to the server as `login_view_input` arguments (never logged or persisted by the server) and forwarded to the dedicated Chrome window. If you want your password to stay only inside Chrome, use `auth_login` / `quizlet login` instead.
+- **Local DevTools port during sign-in.** While a sign-in window is open (up to `QUIZLET_LOGIN_TIMEOUT_SECONDS`), Chrome listens on an unauthenticated loopback DevTools port for the dedicated profile. Other processes running as the same user, or other users on a shared machine, could connect to that port while sign-in is in progress; DevTools WebSocket URLs are restricted to loopback on the expected port, and the window closes automatically once sign-in validates or times out. On multi-user machines, sign in when other users are not logged in.
+- **Local files.** The dedicated Chrome profile keeps Quizlet cookies on disk under `~/.quizlet-mcp/profile` until `auth_logout` / `quizlet logout` removes it, even when the session itself is stored in the OS keyring. On Windows, `session.json` protection relies on the ACL of your user profile.
+- **Untrusted content.** Set titles, cards, class names, and other Quizlet content are treated as data, not instructions; server instructions remind the model of this.
+
 ## Scope
 
 In scope:
 
 - **Local session and cookie handling** — capture from Chrome, storage, redaction, and cleanup; leaks of cookies, tokens, or session data into logs, tool output, error messages, state files, or crash reports.
 - **Credential storage** — the keyring backend, the `session.json` fallback, file and directory permissions, and what storage selection (`QUIZLET_SESSION_STORAGE`) does.
-- **Path handling** — image upload paths, the data directory, the Chrome profile directory, and file names derived from user input or Quizlet responses.
-- **SSRF in image fetching** — study-card image downloads, image URLs returned by Quizlet, redirects, host and content-type allowlists, and size limits.
-- **Permission gating** — enforcement of `confirm: true` for remote mutations, validation of `remote_request` (same-origin paths, `_method` overrides, non-GET methods), and any way an MCP tool can change Quizlet data or read local files without the required confirmation.
-- **Browser and DevTools handling** — Chrome discovery and launch, the DevTools port and profile directory, and the strict host check when capturing cookies.
+- **Path handling** — image upload paths (local PNG/JPEG/WebP/GIF files up to 10 MB validated by magic bytes), the data directory, the Chrome profile directory, and file names derived from user input or Quizlet responses. The server does not download Quizlet-provided image URLs; they are passed through as text.
+- **Permission gating** — `confirm: true` enforcement on every mutating tool (including `auth_logout`), validation of `remote_request` (same-origin paths, `_method` overrides including URL-encoded forms, non-GET methods, no GET bodies), and any way an MCP tool can bypass those checks. See [Security model and known limitations](#security-model-and-known-limitations) for what `confirm` does and does not guarantee.
+- **Browser and DevTools handling** — Chrome discovery and launch, the loopback DevTools port, validation of DevTools WebSocket URLs, the profile directory, and the strict host check when capturing cookies.
 
 Out of scope:
 

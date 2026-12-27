@@ -1,7 +1,8 @@
 import fs from "node:fs/promises";
 import { z } from "zod";
+import { FileSessionStore, isKeyringAvailable, KeyringSessionStore } from "../auth/session-store.js";
 import { getAuthStatus } from "../auth/status.js";
-import { defineTool, jsonResult, LOCAL_READ } from "./util.js";
+import { confirmSchema, defineTool, jsonResult, LOCAL_READ } from "./util.js";
 
 export const LOGIN_MESSAGES = Object.freeze({
   authenticated: "Signed in. The Quizlet session was saved; retry the original tool.",
@@ -16,38 +17,93 @@ export const LOGIN_MESSAGES = Object.freeze({
   idle: "No sign-in is in progress.",
 });
 
-/** Clear the saved session, cancel a pending login, invalidate any open sign-in view, and delete the dedicated Chrome profile. */
-export async function logoutLocal({ loginManager, sessionStore, stateStore, profileDir, loginViewHub }) {
+/**
+ * Clear the saved session from every backend (current store, session.json and, outside mock mode, the OS
+ * keyring), cancel a pending login, invalidate any open sign-in view, and delete the dedicated Chrome profile.
+ * Reports partial failures instead of claiming success.
+ */
+export async function logoutLocal({
+  loginManager,
+  sessionStore,
+  stateStore,
+  profileDir,
+  loginViewHub,
+  sessionFile,
+  loginViewFile,
+  mock = false,
+}) {
+  /** @type {string[]} */
+  const warnings = [];
+  const note = (step, error) => warnings.push(`${step}: ${error instanceof Error ? error.message : String(error)}`);
+
   try {
     await loginManager?.cancel?.();
-  } catch {
-    /* best effort */
+  } catch (error) {
+    note("cancel sign-in", error);
+  }
+  try {
+    await sessionStore?.clear?.();
+  } catch (error) {
+    note("clear session store", error);
+  }
+  if (sessionFile && sessionStore?.backend !== "file") {
+    try {
+      await new FileSessionStore(sessionFile).clear();
+    } catch (error) {
+      note("clear session.json", error);
+    }
+  }
+  if (!mock && sessionStore?.backend !== "keyring") {
+    try {
+      if (await isKeyringAvailable()) await new KeyringSessionStore().clear();
+    } catch (error) {
+      note("clear OS keyring", error);
+    }
   }
   try {
     await loginViewHub?.clear?.();
-  } catch {
-    /* best effort */
+  } catch (error) {
+    note("clear sign-in view", error);
   }
-  try {
-    await sessionStore.clear();
-  } catch {
-    /* best effort */
+  if (loginViewFile) {
+    try {
+      await fs.rm(loginViewFile, { force: true });
+    } catch (error) {
+      note("remove login-view.json", error);
+    }
   }
   if (profileDir) {
-    await fs.rm(profileDir, { recursive: true, force: true }).catch(() => {});
+    try {
+      await fs.rm(profileDir, { recursive: true, force: true });
+    } catch (error) {
+      note("remove Chrome profile", error);
+    }
   }
-  await stateStore
-    .update({
+  try {
+    await stateStore.update({
       session: { authenticated: false, storage: null, savedAt: null, validatedAt: null, userId: null, username: null },
       login: { attemptId: null, status: "idle", startedAt: null, finishedAt: null, reason: null },
-    })
-    .catch(() => {});
-  return { authenticated: false, loggedOut: true };
+    });
+  } catch (error) {
+    note("update local state", error);
+  }
+  return { authenticated: false, loggedOut: warnings.length === 0, ...(warnings.length ? { warnings } : {}) };
 }
 
 export function registerAuthTools(
   server,
-  { loginManager, loginViewHub, sessionStore, stateStore, profileDir, defaultWaitSeconds = 20, maxWaitSeconds = 60 },
+  {
+    loginManager,
+    loginViewHub,
+    sessionStore,
+    stateStore,
+    profileDir,
+    sessionFile,
+    loginViewFile,
+    mock = false,
+    defaultWaitSeconds = 20,
+    maxWaitSeconds = 60,
+  },
 ) {
   defineTool(
     server,
@@ -96,11 +152,23 @@ export function registerAuthTools(
       name: "auth_logout",
       title: "Sign out of Quizlet",
       description:
-        "Clear the locally saved Quizlet session, cancel any pending sign-in, and delete the dedicated Chrome profile and login attempts. Does not sign the user out of Quizlet's website itself, and requires no browser.",
-      inputSchema: {},
+        "Clear the locally saved Quizlet session (OS keyring and file fallback), cancel any pending sign-in, delete the dedicated Chrome profile, and invalidate any open sign-in view. Does not sign the user out of Quizlet's website itself, and requires no browser. Requires confirm: true.",
+      inputSchema: { confirm: confirmSchema },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
       meta: { tags: ["auth"] },
     },
-    async () => jsonResult(await logoutLocal({ loginManager, loginViewHub, sessionStore, stateStore, profileDir })),
+    async () =>
+      jsonResult(
+        await logoutLocal({
+          loginManager,
+          loginViewHub,
+          sessionStore,
+          stateStore,
+          profileDir,
+          sessionFile,
+          loginViewFile,
+          mock,
+        }),
+      ),
   );
 }

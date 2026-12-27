@@ -934,3 +934,24 @@ test("loadViewerHtml inlines the ext-apps bundle and keeps the view script", () 
 
   assert.equal(loadViewerHtml(), html, "result should be cached");
 });
+
+test("frame and input refuse a view opened for a different login attempt", async (t) => {
+  const { hub } = await setupHub(t, {
+    state: { session: { authenticated: false }, login: { attemptId: "OTHER-ATTEMPT", status: "waiting" } },
+    snap: { attemptId: "OTHER-ATTEMPT", status: "waiting", pending: true },
+  });
+  const { grant } = await openAndAttach(hub, "ATTEMPT-1");
+  const frame = await hub.frame({ grant, attemptId: "ATTEMPT-1" });
+  assert.equal(frame.state, "cancelled");
+  assert.equal(frame.frame, null);
+  assert.match(frame.reason, /no longer active/i);
+  const input = await hub.input({
+    grant,
+    attemptId: "ATTEMPT-1",
+    pageId: "p",
+    geometry: "100x100",
+    events: [{ type: "key", key: "Enter" }],
+  });
+  assert.equal(input.input, "refused");
+  assert.equal(input.applied, 0);
+});

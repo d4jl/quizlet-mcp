@@ -239,7 +239,7 @@ test("MCP Apps clients get the in-chat sign-in handshake: open_login, attach, fr
   assert.deepEqual(parseText(oldFrame), { access: "denied", state: "none" });
 
   // Logging out invalidates the open sign-in view too.
-  const loggedOut = await mcpClient.callTool({ name: "auth_logout", arguments: {} });
+  const loggedOut = await mcpClient.callTool({ name: "auth_logout", arguments: { confirm: true } });
   assert.equal(loggedOut.isError, undefined);
   const afterLogout = await mcpClient.callTool({
     name: "login_view_attach",

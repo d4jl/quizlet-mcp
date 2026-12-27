@@ -2333,7 +2333,7 @@ test("client: createClass posts snake_case fields, validates, and requires an id
   );
 });
 
-test("client: updateClass merges existing values, falls back when the fetch fails, and validates fields", async () => {
+test("client: updateClass merges existing values, aborts when the fetch fails, and validates fields", async () => {
   // Happy path: fetch existing class, merge changes, post full snake_case payload.
   {
     const { client, calls } = makeClient((call) => {
@@ -2402,33 +2402,31 @@ test("client: updateClass merges existing values, falls back when the fetch fail
     );
   }
 
-  // Existing fetch fails: proceed with provided fields and defaults.
+  // Existing fetch fails: abort the update; never write synthesised blank fields.
   {
     const { client, calls } = makeClient((call) => {
       if (call.method === "GET") return { status: 500, body: "" };
       return { body: envelope({}) };
     });
-    const cls = await client.updateClass(500, { description: "only desc", schoolId: 12, membersCanPost: false });
-    assert.equal(calls.length, 2);
-    assert.deepEqual(jsonBody(calls[1]), {
-      data: [
-        {
-          id: 500,
-          title: "",
-          description: "only desc",
-          schoolId: 12,
-          members_can_invite: true,
-          members_can_post: false,
-        },
-      ],
-    });
-    assert.equal(cls.id, 500);
-    assert.equal(cls.title, "");
-    assert.equal(cls.description, "only desc");
-    assert.equal(cls.schoolId, 12);
-    assert.equal(cls.membersCanInvite, true);
-    assert.equal(cls.membersCanPost, false);
-    assert.equal(cls.url, "https://quizlet.com/class/500");
+    await rejectsWithCode(
+      () => client.updateClass(500, { description: "only desc" }),
+      ErrorCode.UPSTREAM_ERROR,
+      "Could not load Quizlet class 500 before updating",
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, "GET");
+  }
+
+  // Class missing from the GET response: NOT_FOUND, nothing posted.
+  {
+    const { client, calls } = makeClient(() => ({ body: envelope({}) }));
+    await rejectsWithCode(
+      () => client.updateClass(500, { title: "x" }),
+      ErrorCode.NOT_FOUND,
+      "Quizlet class 500 was not found.",
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, "GET");
   }
 });
 
@@ -2736,4 +2734,24 @@ test("client: copySet publishes when requested, rejects publishing fewer than tw
     assert.equal(deleteCall.method, "POST");
     assert.equal(calls.at(-1), deleteCall);
   }
+});
+
+test("client: enforces a response size cap and sanitizes upstream error details", async () => {
+  const { client } = makeClient(() => ({ body: envelope({ set: [] }) }), { maxResponseBytes: 32 });
+  await rejectsWithCode(() => client.listSets(), ErrorCode.UPSTREAM_ERROR, "larger than the 32 bytes limit");
+
+  const { client: errorClient } = makeClient(() => ({
+    status: 400,
+    body: { error: { message: "<b>" + "x".repeat(600) + "</b>" } },
+  }));
+  await assert.rejects(
+    () => errorClient.listSets(),
+    (error) => {
+      assert.ok(error instanceof QuizletError);
+      assert.equal(error.code, ErrorCode.UPSTREAM_ERROR);
+      assert.ok(!error.message.includes("<b>"), "markup should be stripped");
+      assert.ok(error.message.length < 400, "detail should be capped");
+      return true;
+    },
+  );
 });

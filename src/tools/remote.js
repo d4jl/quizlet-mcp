@@ -2,6 +2,32 @@ import { z } from "zod";
 import { ErrorCode, QuizletError } from "../errors.js";
 import { defineTool, jsonResult, WRITE_DESTRUCTIVE } from "./util.js";
 
+/**
+ * Whether a path carries a `_method` override, including URL-encoded (`%5Fmethod`) and
+ * double-encoded variants that Quizlet might decode server-side. Used to require confirmation.
+ * @param {string} path
+ */
+export function hasMethodOverride(path) {
+  let current = String(path);
+  for (let depth = 0; depth < 8; depth += 1) {
+    if (/(?:^|[?&;])_method\s*=/i.test(current) || /[?&;][^#]*\b_method\s*=/i.test(current)) return true;
+    let decoded;
+    try {
+      decoded = decodeURIComponent(current);
+    } catch {
+      return true; // malformed escapes: treat as needing confirmation instead of guessing
+    }
+    if (decoded === current) break;
+    current = decoded;
+  }
+  return false;
+}
+
+/** @param {{ method?: string, path: string }} input */
+export function remoteRequestNeedsConfirm({ method = "GET", path }) {
+  return String(method).toUpperCase() !== "GET" || hasMethodOverride(path);
+}
+
 export function registerRemoteTools(server, { client }) {
   defineTool(
     server,
@@ -23,8 +49,7 @@ export function registerRemoteTools(server, { client }) {
       if (body !== undefined && method === "GET") {
         throw new QuizletError("GET requests cannot include a body.", { code: ErrorCode.INVALID_ARGUMENT });
       }
-      const mutating = method !== "GET" || /[?&]_method=/i.test(path);
-      if (mutating && confirm !== true) {
+      if (remoteRequestNeedsConfirm({ method, path }) && confirm !== true) {
         throw new QuizletError("Remote mutations require confirm: true.", { code: ErrorCode.INVALID_ARGUMENT });
       }
       const result = await client.request(path, { method, ...(body !== undefined ? { body } : {}) });
