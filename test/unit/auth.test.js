@@ -18,7 +18,13 @@ import {
   safeDevToolsWebSocketUrl,
   withCdpConnection,
 } from "../../src/auth/cdp.js";
-import { closeChrome, findChromePath, isProcessAlive, isQuizletHostname } from "../../src/auth/browser.js";
+import {
+  CHROME_SIGN_IN_FLAGS,
+  closeChrome,
+  findChromePath,
+  isProcessAlive,
+  isQuizletHostname,
+} from "../../src/auth/browser.js";
 import { LoginManager } from "../../src/auth/login-manager.js";
 
 function sampleSession(overrides = {}) {
@@ -448,6 +454,13 @@ test("findChromePath throws browser_unavailable when Chrome cannot be found", as
       return true;
     },
   );
+});
+
+test("sign-in Chrome flags keep navigator.webdriver false for Cloudflare challenges", () => {
+  assert.ok(CHROME_SIGN_IN_FLAGS.includes("--remote-debugging-port=0"));
+  assert.ok(CHROME_SIGN_IN_FLAGS.includes("--disable-blink-features=AutomationControlled"));
+  assert.ok(!CHROME_SIGN_IN_FLAGS.includes("--enable-automation"));
+  assert.ok(!CHROME_SIGN_IN_FLAGS.some((flag) => flag.startsWith("--headless")));
 });
 
 test("isProcessAlive reports the current process and rejects invalid pids; closeChrome never throws", async () => {
