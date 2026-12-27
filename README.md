@@ -138,7 +138,16 @@ multiple-choice study session on that set.
 
 ## Install the Quizlet MCP Server
 
-**Prerequisites:** [Node.js 22 or newer](https://nodejs.org/), Google Chrome or Chromium (used only for the interactive sign-in; set `QUIZLET_CHROME_PATH` if it is not found automatically), and a Quizlet account.
+<p align="left">
+  <a href="#connect-quizlet-to-any-mcp-client-with-npx-recommended"><img src="https://img.shields.io/badge/npx-Quick_Install-CB3837?style=for-the-badge&logo=npm&logoColor=white" alt="npx - Quick Install"></a>
+  <a href="#claude-desktop"><img src="https://img.shields.io/badge/Claude_Desktop-Setup-d97757?style=for-the-badge&logo=anthropic&logoColor=white" alt="Claude Desktop - Setup"></a>
+  <a href="#codex"><img src="https://img.shields.io/badge/Codex-Setup-24292f?style=for-the-badge&logo=openai&logoColor=white" alt="Codex - Setup"></a>
+  <a href="#claude-code"><img src="https://img.shields.io/badge/Claude_Code-Setup-d97757?style=for-the-badge&logo=claude&logoColor=white" alt="Claude Code - Setup"></a>
+  <a href="https://cursor.com/install-mcp?name=quizlet&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBkNGpsL3F1aXpsZXQtbWNwIl19" target="_blank"><img src="https://img.shields.io/badge/Cursor-Install-000000?style=for-the-badge&logo=cursor&logoColor=white" alt="Cursor - Install"></a>
+  <a href="https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522quizlet%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540d4jl%252Fquizlet-mcp%2522%255D%257D" target="_blank"><img src="https://img.shields.io/badge/VS_Code-Install-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white" alt="VS Code - Install"></a>
+</p>
+
+**Prerequisites:** [Node.js 22 or newer](https://nodejs.org/), Google Chrome or Chromium (used only for the interactive sign-in; set `QUIZLET_CHROME_PATH` if it is not found automatically), and a Quizlet account. After connecting, [sign in once](#sign-in).
 
 ### Connect Quizlet to any MCP client with npx (Recommended)
 
@@ -163,23 +172,47 @@ A dedicated Chrome window opens on Quizlet's sign-in page; sign in there. The se
 }
 ```
 
-<details>
-<summary><b>🔧 Client configuration</b></summary>
+### Client setup
 
-- **Claude Desktop** — open Settings → Developer → Edit Config and add the entry to `claude_desktop_config.json` (`%APPDATA%\Claude\claude_desktop_config.json` on Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS), then restart Claude Desktop.
-- **Cursor** — add the entry to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` in a project, or add the server from Settings → MCP, then reload.
-- **Codex** — add the server to `~/.codex/config.toml`:
+#### Claude Desktop
 
-  ```toml
-  [mcp_servers.quizlet]
-  command = "npx"
-  args = ["-y", "@d4jl/quizlet-mcp"]
-  ```
+Open Settings → Developer → Edit Config and add the `quizlet` entry above to `claude_desktop_config.json` (`%APPDATA%\Claude\claude_desktop_config.json` on Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS), then restart Claude Desktop.
 
-- **Windows** — if your client cannot launch `npx` directly, use `"command": "cmd"` with `"args": ["/c", "npx", "-y", "@d4jl/quizlet-mcp"]`.
-- **Binaries** — the package installs two: `quizlet-mcp` (the MCP stdio server used by the configuration above) and `quizlet` (the CLI).
+#### Codex
 
-</details>
+Add the server from the Codex CLI:
+
+```sh
+codex mcp add quizlet -- npx -y @d4jl/quizlet-mcp
+```
+
+Or add it to `~/.codex/config.toml` yourself:
+
+```toml
+[mcp_servers.quizlet]
+command = "npx"
+args = ["-y", "@d4jl/quizlet-mcp"]
+```
+
+#### Claude Code
+
+```sh
+claude mcp add --scope user quizlet -- npx -y @d4jl/quizlet-mcp
+```
+
+Omit `--scope user` to register the server only for the current project. Check the connection with `claude mcp list`.
+
+#### Cursor
+
+Click the **Cursor — Install** badge above, or add the `quizlet` entry above to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` in a project, or add the server from Settings → MCP, then reload.
+
+#### VS Code
+
+Click the **VS Code — Install** badge above to review and install the server, or run **MCP: Add Server** from the Command Palette and choose `stdio` with the command `npx -y @d4jl/quizlet-mcp`.
+
+#### Other clients
+
+Use the `mcpServers` entry from step 2 with any MCP client that supports stdio servers. On Windows, if your client cannot launch `npx` directly, use `"command": "cmd"` with `"args": ["/c", "npx", "-y", "@d4jl/quizlet-mcp"]`. The package installs two binaries: `quizlet-mcp` (the MCP stdio server used by these configurations) and `quizlet` (the CLI).
 
 ## Sign in
 
