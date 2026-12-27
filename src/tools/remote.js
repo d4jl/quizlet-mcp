@@ -13,7 +13,7 @@ export function registerRemoteTools(server, { client }) {
       inputSchema: z.object({
         path: z.string().regex(/^\/(?!\/)/, "Path must be a single same-origin path starting with '/'."),
         method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("GET"),
-        body: z.record(z.unknown()).optional(),
+        body: z.record(z.string(), z.unknown()).optional(),
         confirm: z.boolean().optional().describe("Required true for non-GET requests or '_method=' overrides."),
       }),
       annotations: WRITE_DESTRUCTIVE,

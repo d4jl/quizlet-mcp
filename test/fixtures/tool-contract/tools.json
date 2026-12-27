@@ -32,13 +32,12 @@
       "type": "object",
       "properties": {
         "waitSeconds": {
+          "description": "How long to wait for sign-in before returning 'pending' (default 20, max 60).",
           "type": "integer",
           "minimum": 0,
-          "maximum": 60,
-          "description": "How long to wait for sign-in before returning 'pending' (default 20, max 60)."
+          "maximum": 60
         }
       },
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -103,6 +102,7 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "term": {
@@ -114,6 +114,7 @@
           "minLength": 1
         },
         "termRichText": {
+          "minItems": 1,
           "type": "array",
           "items": {
             "type": "object",
@@ -142,19 +143,48 @@
             },
             "required": [
               "text"
-            ],
-            "additionalProperties": false
+            ]
           },
-          "minItems": 1,
           "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
         },
         "definitionRichText": {
-          "$ref": "#/properties/termRichText",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bold": {
+                "type": "boolean"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              },
+              "highlight": {
+                "type": "string",
+                "enum": [
+                  "yellow",
+                  "blue",
+                  "purple"
+                ]
+              }
+            },
+            "required": [
+              "text"
+            ]
+          },
           "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
         },
         "rank": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "confirm": {
           "type": "boolean",
@@ -166,7 +196,6 @@
         "setId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -192,11 +221,13 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "cardId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Card ID (from cards_list)."
         },
         "confirm": {
@@ -210,7 +241,6 @@
         "cardId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -232,7 +262,112 @@
     },
     "inputSchema": {
       "type": "object",
-      "properties": {}
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Quizlet study set ID."
+        },
+        "cardId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Card ID (from cards_list)."
+        },
+        "term": {
+          "type": "string",
+          "minLength": 1
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "termRichText": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bold": {
+                "type": "boolean"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              },
+              "highlight": {
+                "type": "string",
+                "enum": [
+                  "yellow",
+                  "blue",
+                  "purple"
+                ]
+              }
+            },
+            "required": [
+              "text"
+            ]
+          },
+          "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
+        },
+        "definitionRichText": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bold": {
+                "type": "boolean"
+              },
+              "italic": {
+                "type": "boolean"
+              },
+              "underline": {
+                "type": "boolean"
+              },
+              "highlight": {
+                "type": "string",
+                "enum": [
+                  "yellow",
+                  "blue",
+                  "purple"
+                ]
+              }
+            },
+            "required": [
+              "text"
+            ]
+          },
+          "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "cardId",
+        "confirm"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
       "tags": [
@@ -257,9 +392,11 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "cards": {
+          "minItems": 1,
           "type": "array",
           "items": {
             "type": "object",
@@ -273,6 +410,7 @@
                 "minLength": 1
               },
               "termRichText": {
+                "minItems": 1,
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -301,24 +439,51 @@
                   },
                   "required": [
                     "text"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
-                "minItems": 1,
                 "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
               },
               "definitionRichText": {
-                "$ref": "#/properties/cards/items/properties/termRichText",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "bold": {
+                      "type": "boolean"
+                    },
+                    "italic": {
+                      "type": "boolean"
+                    },
+                    "underline": {
+                      "type": "boolean"
+                    },
+                    "highlight": {
+                      "type": "string",
+                      "enum": [
+                        "yellow",
+                        "blue",
+                        "purple"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ]
+                },
                 "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
               },
               "rank": {
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 9007199254740991
               }
-            },
-            "additionalProperties": false
-          },
-          "minItems": 1
+            }
+          }
         },
         "confirm": {
           "type": "boolean",
@@ -331,7 +496,6 @@
         "cards",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -355,13 +519,13 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         }
       },
       "required": [
         "setId"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -386,11 +550,13 @@
         "classId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet class ID."
         },
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "confirm": {
@@ -404,7 +570,6 @@
         "setId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -434,18 +599,19 @@
         "schoolId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "School ID from schools_search."
         },
         "description": {
           "type": "string"
         },
         "membersCanInvite": {
-          "type": "boolean",
-          "default": true
+          "default": true,
+          "type": "boolean"
         },
         "membersCanPost": {
-          "type": "boolean",
-          "default": true
+          "default": true,
+          "type": "boolean"
         },
         "confirm": {
           "type": "boolean",
@@ -458,7 +624,6 @@
         "schoolId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -484,6 +649,7 @@
         "classId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet class ID."
         },
         "confirm": {
@@ -496,7 +662,6 @@
         "classId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -520,13 +685,13 @@
         "classId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet class ID."
         }
       },
       "required": [
         "classId"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -551,6 +716,7 @@
         "classId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet class ID."
         },
         "confirm": {
@@ -563,7 +729,6 @@
         "classId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -589,6 +754,7 @@
         "classId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet class ID."
         },
         "confirm": {
@@ -601,7 +767,6 @@
         "classId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -627,11 +792,13 @@
         "classId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet class ID."
         },
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "confirm": {
@@ -645,7 +812,6 @@
         "setId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -667,7 +833,43 @@
     },
     "inputSchema": {
       "type": "object",
-      "properties": {}
+      "properties": {
+        "classId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Quizlet class ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "schoolId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "School ID from schools_search."
+        },
+        "membersCanInvite": {
+          "type": "boolean"
+        },
+        "membersCanPost": {
+          "type": "boolean"
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "classId",
+        "confirm"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
       "tags": [
@@ -711,11 +913,13 @@
         "folderId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet folder ID."
         },
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "confirm": {
@@ -729,7 +933,6 @@
         "setId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -770,7 +973,6 @@
         "name",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -796,6 +998,7 @@
         "folderId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet folder ID."
         },
         "confirm": {
@@ -808,7 +1011,6 @@
         "folderId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -832,13 +1034,13 @@
         "folderId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet folder ID."
         }
       },
       "required": [
         "folderId"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -863,11 +1065,13 @@
         "folderId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet folder ID."
         },
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "confirm": {
@@ -881,7 +1085,6 @@
         "setId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -903,7 +1106,31 @@
     },
     "inputSchema": {
       "type": "object",
-      "properties": {}
+      "properties": {
+        "folderId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Quizlet folder ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "folderId",
+        "confirm"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
       "tags": [
@@ -947,11 +1174,13 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "cardId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Card ID (from cards_list)."
         },
         "side": {
@@ -974,7 +1203,6 @@
         "side",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1002,16 +1230,15 @@
           "description": "What the image should show."
         },
         "perPage": {
+          "description": "Number of results (default 24).",
           "type": "integer",
           "minimum": 1,
-          "maximum": 50,
-          "description": "Number of results (default 24)."
+          "maximum": 50
         }
       },
       "required": [
         "query"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1049,7 +1276,6 @@
         "path",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1075,11 +1301,13 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "cardId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Card ID (from cards_list)."
         },
         "path": {
@@ -1088,13 +1316,13 @@
           "description": "Local path to an image file."
         },
         "side": {
+          "default": "definition",
           "type": "string",
           "enum": [
             "term",
             "definition"
           ],
-          "description": "Which side of the card: 'term' (word side) or 'definition'.",
-          "default": "definition"
+          "description": "Which side of the card: 'term' (word side) or 'definition'."
         },
         "confirm": {
           "type": "boolean",
@@ -1108,7 +1336,6 @@
         "path",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1145,7 +1372,6 @@
         "attemptId",
         "openId"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1189,7 +1415,6 @@
         "grant",
         "attemptId"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1234,9 +1459,11 @@
           "pattern": "^\\d{1,5}x\\d{1,5}$"
         },
         "events": {
+          "minItems": 1,
+          "maxItems": 64,
           "type": "array",
           "items": {
-            "anyOf": [
+            "oneOf": [
               {
                 "type": "object",
                 "properties": {
@@ -1263,8 +1490,7 @@
                   "type",
                   "x",
                   "y"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "object",
@@ -1288,8 +1514,7 @@
                   "x",
                   "y",
                   "dy"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "object",
@@ -1304,6 +1529,7 @@
                     "maxLength": 16
                   },
                   "modifiers": {
+                    "maxItems": 4,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -1313,15 +1539,13 @@
                         "Meta",
                         "Shift"
                       ]
-                    },
-                    "maxItems": 4
+                    }
                   }
                 },
                 "required": [
                   "type",
                   "key"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "object",
@@ -1339,8 +1563,7 @@
                 "required": [
                   "type",
                   "text"
-                ],
-                "additionalProperties": false
+                ]
               },
               {
                 "type": "object",
@@ -1358,13 +1581,10 @@
                 "required": [
                   "type",
                   "text"
-                ],
-                "additionalProperties": false
+                ]
               }
             ]
-          },
-          "minItems": 1,
-          "maxItems": 64
+          }
         }
       },
       "required": [
@@ -1374,7 +1594,6 @@
         "geometry",
         "events"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1431,6 +1650,7 @@
           "pattern": "^\\/(?!\\/)"
         },
         "method": {
+          "default": "GET",
           "type": "string",
           "enum": [
             "GET",
@@ -1438,22 +1658,23 @@
             "PUT",
             "PATCH",
             "DELETE"
-          ],
-          "default": "GET"
+          ]
         },
         "body": {
           "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
           "additionalProperties": {}
         },
         "confirm": {
-          "type": "boolean",
-          "description": "Required true for non-GET requests or '_method=' overrides."
+          "description": "Required true for non-GET requests or '_method=' overrides.",
+          "type": "boolean"
         }
       },
       "required": [
         "path"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1480,16 +1701,15 @@
           "description": "School name (or part of it)."
         },
         "perPage": {
+          "description": "Number of results (default 5).",
           "type": "integer",
           "minimum": 1,
-          "maximum": 20,
-          "description": "Number of results (default 5)."
+          "maximum": 20
         }
       },
       "required": [
         "query"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1515,20 +1735,21 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID to copy."
         },
         "title": {
+          "description": "Title for the copy (default '<original title> (copy)').",
           "type": "string",
-          "minLength": 1,
-          "description": "Title for the copy (default '<original title> (copy)')."
+          "minLength": 1
         },
         "publication": {
+          "default": "draft",
           "type": "string",
           "enum": [
             "draft",
             "published"
-          ],
-          "default": "draft"
+          ]
         },
         "confirm": {
           "type": "boolean",
@@ -1540,7 +1761,6 @@
         "setId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1571,31 +1791,39 @@
           "type": "string"
         },
         "wordLang": {
+          "default": "en",
           "type": "string",
           "minLength": 2,
-          "maxLength": 12,
-          "default": "en"
+          "maxLength": 12
         },
         "defLang": {
+          "default": "en",
           "type": "string",
           "minLength": 2,
-          "maxLength": 12,
-          "default": "en"
+          "maxLength": 12
         },
         "publication": {
+          "default": "draft",
           "type": "string",
           "enum": [
             "draft",
             "published"
-          ],
-          "default": "draft"
+          ]
         },
         "accessType": {
-          "type": "number",
-          "enum": [
-            0,
-            1,
-            2
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 0
+            },
+            {
+              "type": "number",
+              "const": 1
+            },
+            {
+              "type": "number",
+              "const": 2
+            }
           ],
           "description": "Visibility: 0 = Just me, 1 = people with a password / legacy class access, 2 = Everyone (public)."
         },
@@ -1609,7 +1837,6 @@
         "title",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1640,35 +1867,44 @@
           "type": "string"
         },
         "wordLang": {
+          "default": "en",
           "type": "string",
           "minLength": 2,
-          "maxLength": 12,
-          "default": "en"
+          "maxLength": 12
         },
         "defLang": {
+          "default": "en",
           "type": "string",
           "minLength": 2,
-          "maxLength": 12,
-          "default": "en"
+          "maxLength": 12
         },
         "publication": {
+          "default": "draft",
           "type": "string",
           "enum": [
             "draft",
             "published"
-          ],
-          "default": "draft"
+          ]
         },
         "accessType": {
-          "type": "number",
-          "enum": [
-            0,
-            1,
-            2
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 0
+            },
+            {
+              "type": "number",
+              "const": 1
+            },
+            {
+              "type": "number",
+              "const": 2
+            }
           ],
           "description": "Visibility: 0 = Just me, 1 = people with a password / legacy class access, 2 = Everyone (public)."
         },
         "cards": {
+          "minItems": 1,
           "type": "array",
           "items": {
             "type": "object",
@@ -1682,6 +1918,7 @@
                 "minLength": 1
               },
               "termRichText": {
+                "minItems": 1,
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -1710,24 +1947,51 @@
                   },
                   "required": [
                     "text"
-                  ],
-                  "additionalProperties": false
+                  ]
                 },
-                "minItems": 1,
                 "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
               },
               "definitionRichText": {
-                "$ref": "#/properties/cards/items/properties/termRichText",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "bold": {
+                      "type": "boolean"
+                    },
+                    "italic": {
+                      "type": "boolean"
+                    },
+                    "underline": {
+                      "type": "boolean"
+                    },
+                    "highlight": {
+                      "type": "string",
+                      "enum": [
+                        "yellow",
+                        "blue",
+                        "purple"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ]
+                },
                 "description": "Formatted segments: bold, italic, underline, highlight (yellow/blue/purple)."
               },
               "rank": {
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 9007199254740991
               }
-            },
-            "additionalProperties": false
-          },
-          "minItems": 1
+            }
+          }
         },
         "confirm": {
           "type": "boolean",
@@ -1740,7 +2004,6 @@
         "cards",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1766,6 +2029,7 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "confirm": {
@@ -1778,7 +2042,6 @@
         "setId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1802,17 +2065,17 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "includeCards": {
-          "type": "boolean",
-          "description": "Also fetch and include the set's cards (default false)."
+          "description": "Also fetch and include the set's cards (default false).",
+          "type": "boolean"
         }
       },
       "required": [
         "setId"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1837,6 +2100,7 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "confirm": {
@@ -1849,7 +2113,6 @@
         "setId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1875,6 +2138,7 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "confirm": {
@@ -1887,7 +2151,6 @@
         "setId",
         "confirm"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1909,7 +2172,58 @@
     },
     "inputSchema": {
       "type": "object",
-      "properties": {}
+      "properties": {
+        "setId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Quizlet study set ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "wordLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12
+        },
+        "defLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12
+        },
+        "accessType": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 0
+            },
+            {
+              "type": "number",
+              "const": 1
+            },
+            {
+              "type": "number",
+              "const": 2
+            }
+          ],
+          "description": "Visibility: 0 = Just me, 1 = people with a password / legacy class access, 2 = Everyone (public)."
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true. Confirms this action changes your Quizlet account or local session."
+        }
+      },
+      "required": [
+        "setId",
+        "confirm"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
       "tags": [
@@ -1954,21 +2268,21 @@
           "description": "Search keywords."
         },
         "page": {
+          "description": "Page number (default 1).",
           "type": "integer",
           "exclusiveMinimum": 0,
-          "description": "Page number (default 1)."
+          "maximum": 9007199254740991
         },
         "perPage": {
+          "description": "Results per page (default 20).",
           "type": "integer",
           "minimum": 1,
-          "maximum": 50,
-          "description": "Results per page (default 20)."
+          "maximum": 50
         }
       },
       "required": [
         "query"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -1990,7 +2304,24 @@
     },
     "inputSchema": {
       "type": "object",
-      "properties": {}
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Study session ID returned by study_start."
+        },
+        "correct": {
+          "type": "boolean"
+        },
+        "response": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
       "tags": [
@@ -2014,13 +2345,13 @@
         "sessionId": {
           "type": "string",
           "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "description": "Study session ID returned by study_start."
         }
       },
       "required": [
         "sessionId"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -2045,26 +2376,26 @@
         "setId": {
           "type": "integer",
           "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
           "description": "Quizlet study set ID."
         },
         "mode": {
+          "default": "flashcards",
           "type": "string",
           "enum": [
             "flashcards",
             "recall",
             "multiple-choice"
-          ],
-          "default": "flashcards"
+          ]
         },
         "shuffle": {
-          "type": "boolean",
-          "default": false
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [
         "setId"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
@@ -2087,13 +2418,13 @@
         "sessionId": {
           "type": "string",
           "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "description": "Study session ID returned by study_start."
         }
       },
       "required": [
         "sessionId"
       ],
-      "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "meta": {
