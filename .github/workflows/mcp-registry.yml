@@ -1,0 +1,114 @@
+name: Publish to MCP Registry
+
+# Publishes server.json to the official MCP Registry (io.github.d4jl/quizlet-mcp).
+#
+# Prerequisites (this workflow does not publish to npm):
+#   - The npm package named in server.json (@d4jl/quizlet-mcp) must already be
+#     published to npm with the same version and a matching "mcpName" field in
+#     package.json; the registry checks that npm package before accepting the entry.
+#   - The io.github.d4jl namespace is claimed via GitHub OIDC, so this workflow must
+#     run from the d4jl/quizlet-mcp repository.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish (must match server.json and the already-published npm package)"
+        required: true
+        default: "0.1.0"
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        description: "Version to publish (must match server.json and the already-published npm package)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-registry-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  # Pinned mcp-publisher release (bump deliberately; do not track releases/latest).
+  # Asset names verified against the release API for v1.8.45:
+  #   mcp-publisher_linux_amd64.tar.gz                 -> contains ./mcp-publisher
+  #   mcp-publisher_linux_amd64.tar.gz.sigstore.json   -> Sigstore bundle
+  MCP_PUBLISHER_VERSION: v1.8.45
+
+jobs:
+  publish:
+    name: Publish server.json to MCP Registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token for `mcp-publisher login github-oidc`
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify requested version matches server.json and package.json
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          node --input-type=module -e '
+          import { readFileSync } from "node:fs";
+          const requested = (process.env.INPUT_VERSION ?? "").trim().replace(/^v/, "");
+          const server = JSON.parse(readFileSync("server.json", "utf8"));
+          const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+          const npmPackage = (server.packages ?? []).find((entry) => entry.registryType === "npm");
+          const problems = [];
+          if (!requested) problems.push("version input is empty");
+          if (server.version !== requested) {
+            problems.push(`server.json version ${server.version} does not match requested version ${requested}`);
+          }
+          if (!npmPackage) {
+            problems.push("server.json has no npm package entry");
+          } else if (npmPackage.version !== requested) {
+            problems.push(`server.json npm package version ${npmPackage.version} does not match requested version ${requested}`);
+          }
+          if (pkg.name !== npmPackage?.identifier) {
+            problems.push(`package.json name ${pkg.name} does not match server.json npm identifier ${npmPackage?.identifier}`);
+          }
+          if (pkg.version !== requested) {
+            problems.push(`package.json version ${pkg.version} does not match requested version ${requested}`);
+          }
+          if (pkg.mcpName !== server.name) {
+            problems.push(`package.json mcpName ${pkg.mcpName} does not match server.json name ${server.name}`);
+          }
+          if (problems.length > 0) {
+            for (const problem of problems) console.error(`- ${problem}`);
+            process.exit(1);
+          }
+          console.log(`Publishing ${server.name} ${requested} (npm ${npmPackage.identifier}@${requested})`);
+          '
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar -xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+          chmod +x mcp-publisher
+
+      - name: Authenticate to MCP Registry (GitHub OIDC)
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server to MCP Registry
+        run: ./mcp-publisher publish

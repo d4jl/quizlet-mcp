@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quizlet sign-in</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #17232d;
+        --muted: #5b6b7a;
+        --border: #d7dee6;
+        --surface: #f6f8fa;
+        --ok: #1a7f37;
+        --progress: #b45309;
+        --problem: #b42318;
+        --idle: #8a97a5;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14181d;
+          --fg: #e8edf2;
+          --muted: #9aa8b6;
+          --border: #2c3540;
+          --surface: #1b2128;
+          --ok: #4ac26b;
+          --progress: #e3a008;
+          --problem: #ff6b5e;
+          --idle: #9aa8b6;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          Helvetica,
+          Arial,
+          sans-serif;
+        padding: 12px;
+      }
+      .wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 22px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--idle);
+        flex: 0 0 auto;
+      }
+      .status[data-tone="progress"] .dot {
+        background: var(--progress);
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+      .status[data-tone="ok"] .dot {
+        background: var(--ok);
+      }
+      .status[data-tone="problem"] .dot {
+        background: var(--problem);
+      }
+      .status[data-tone="problem"] .text {
+        color: var(--problem);
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .status[data-tone="progress"] .dot {
+          animation: none;
+        }
+      }
+      #screen {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 70vh;
+        object-fit: contain;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        outline: none;
+        user-select: none;
+        touch-action: none;
+      }
+      #screen:focus-visible {
+        box-shadow: 0 0 0 2px var(--fg);
+      }
+      #screen[hidden] {
+        display: none;
+      }
+      .hint {
+        margin: 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .hint[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div id="status" class="status" role="status" aria-live="polite" data-tone="idle">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="status-text" class="text">Loading sign-in view…</span>
+      </div>
+      <img id="screen" alt="Quizlet sign-in page" tabindex="0" hidden draggable="false" />
+      <p id="hint" class="hint" hidden>
+        Click the page to focus it, then click, scroll, type, or paste here. Input is forwarded to the dedicated Quizlet
+        sign-in window opened by this server.
+      </p>
+    </main>
+    <!--EXT_APPS_SDK-->
+    <script type="module">
+      const statusEl = document.getElementById("status");
+      const statusText = document.getElementById("status-text");
+      const screen = document.getElementById("screen");
+      const hint = document.getElementById("hint");
+
+      const POLL_INTERVAL_MS = 800;
+      const POLL_RETRY_MS = 1500;
+      const FLUSH_DELAY_MS = 30;
+      const FLUSH_IMMEDIATE_AT = 16;
+      const MAX_BATCH_EVENTS = 64;
+      const MAX_QUEUE_EVENTS = 256;
+      const MAX_BATCH_TEXT = 4096;
+      const MAX_TEXT_EVENT = 4096;
+      const VIEW_META_KEY = "quizlet-mcp/login-view";
+      const NAMED_KEYS = new Set([
+        "Enter",
+        "Tab",
+        "Backspace",
+        "Delete",
+        "Escape",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "Home",
+        "End",
+        "PageUp",
+        "PageDown",
+      ]);
+
+      let stopped = false;
+      let phase = "idle";
+      let generation = 0;
+      let attaching = false;
+      let attemptId = "";
+      let openId = "";
+      let grant = "";
+      let pageId = "";
+      let geometry = "";
+      let lastHash = "";
+      let timer = null;
+      let polling = false;
+      let pollQueued = false;
+      let queue = [];
+      let flushing = false;
+      let flushTimer = null;
+
+      function setStatus(text, tone) {
+        if (statusEl) statusEl.dataset.tone = tone || "idle";
+        if (statusText) statusText.textContent = text;
+      }
+
+      function showProblem(text) {
+        setStatus(text || "Sign-in view failed.", "problem");
+        if (hint) hint.hidden = true;
+      }
+
+      function clearTimer() {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      }
+
+      function dropPending() {
+        clearTimer();
+        if (flushTimer !== null) {
+          clearTimeout(flushTimer);
+          flushTimer = null;
+        }
+        queue = [];
+      }
+
+      function hideScreen() {
+        if (!screen) return;
+        screen.hidden = true;
+        screen.removeAttribute("src");
+        if (hint) hint.hidden = true;
+      }
+
+      function canInput() {
+        return !stopped && Boolean(grant) && Boolean(pageId) && Boolean(geometry) && phase === "signing_in";
+      }
+
+      const sdk = globalThis.quizletLoginSdk;
+      const App = sdk && typeof sdk === "object" ? sdk.App : undefined;
+      if (typeof App !== "function") {
+        showProblem("Sign-in view failed to load.");
+      } else {
+        start(App).catch(() => {
+          stopped = true;
+          dropPending();
+          showProblem("Sign-in view failed to load. Ask the assistant to open the sign-in again.");
+        });
+      }
+
+      async function start(AppClass) {
+        const app = new AppClass({ name: "quizlet-login-view", version: "1.0.0" });
+
+        function schedulePoll(ms) {
+          if (stopped || phase !== "signing_in") return;
+          if (timer !== null) clearTimeout(timer);
+          timer = setTimeout(() => {
+            timer = null;
+            poll();
+          }, ms);
+        }
+
+        function handleToolResult(result) {
+          try {
+            let payload = null;
+            if (result && result.structuredContent && typeof result.structuredContent === "object") {
+              payload = result.structuredContent;
+            } else if (result && Array.isArray(result.content)) {
+              for (const block of result.content) {
+                if (!block || block.type !== "text" || typeof block.text !== "string") continue;
+                try {
+                  const parsed = JSON.parse(block.text);
+                  if (parsed && typeof parsed === "object") {
+                    payload = parsed;
+                    break;
+                  }
+                } catch {
+                  /* not JSON; try the next block */
+                }
+              }
+            }
+            if (!payload || typeof payload !== "object") return;
+            if (payload.view !== undefined && payload.view !== "shown") return;
+            if (typeof payload.attemptId !== "string" || !payload.attemptId) return;
+            if (typeof payload.openId !== "string" || !payload.openId) return;
+            attach(payload.attemptId, payload.openId);
+          } catch {
+            /* ignore malformed tool results */
+          }
+        }
+
+        let listenerRegistered = false;
+        if (typeof app.addEventListener === "function") {
+          try {
+            app.addEventListener("toolresult", handleToolResult);
+            listenerRegistered = true;
+          } catch {
+            listenerRegistered = false;
+          }
+        }
+        if (!listenerRegistered) {
+          try {
+            app.ontoolresult = handleToolResult;
+          } catch {
+            /* handled when the host pushes the tool result */
+          }
+        }
+
+        try {
+          app.onteardown = async () => {
+            stopped = true;
+            clearTimer();
+            if (flushTimer !== null) {
+              clearTimeout(flushTimer);
+              flushTimer = null;
+            }
+            queue = [];
+            return {};
+          };
+        } catch {
+          /* teardown support is optional */
+        }
+
+        try {
+          await app.connect();
+        } catch {
+          stopped = true;
+          showProblem("Sign-in view failed to load. Ask the assistant to open the sign-in again.");
+          return;
+        }
+
+        async function attach(nextAttemptId, nextOpenId) {
+          if (stopped || attaching) return;
+          if (nextAttemptId === attemptId && nextOpenId === openId && grant) return;
+          attaching = true;
+          try {
+            generation += 1;
+            const gen = generation;
+            attemptId = nextAttemptId;
+            openId = nextOpenId;
+            grant = "";
+            pageId = "";
+            geometry = "";
+            lastHash = "";
+            phase = "starting";
+            dropPending();
+            hideScreen();
+            setStatus("Opening Quizlet sign-in…", "progress");
+            let res;
+            try {
+              res = await app.callServerTool({
+                name: "login_view_attach",
+                arguments: { attemptId, openId },
+              });
+            } catch {
+              if (!stopped && gen === generation) {
+                phase = "problem";
+                showProblem("Could not open the sign-in view. Ask the assistant to open the sign-in again.");
+              }
+              return;
+            }
+            if (stopped || gen !== generation) return;
+            const meta = res && res._meta;
+            const viewMeta = meta && typeof meta === "object" ? meta[VIEW_META_KEY] : null;
+            const nextGrant = viewMeta && typeof viewMeta === "object" ? viewMeta.grant : null;
+            if (typeof nextGrant !== "string" || !nextGrant) {
+              phase = "problem";
+              showProblem("Could not open the sign-in view. Ask the assistant to open the sign-in again.");
+              return;
+            }
+            grant = nextGrant;
+            phase = "signing_in";
+            setStatus("Loading Quizlet sign-in…", "progress");
+            poll();
+          } finally {
+            attaching = false;
+          }
+        }
+
+        async function poll() {
+          if (stopped || phase !== "signing_in" || !grant) return;
+          if (polling) {
+            pollQueued = true;
+            return;
+          }
+          polling = true;
+          const gen = generation;
+          try {
+            const res = await app.callServerTool({
+              name: "login_view_frame",
+              arguments: { grant, attemptId, after: lastHash },
+            });
+            if (stopped || gen !== generation) return;
+            const blocks = res && Array.isArray(res.content) ? res.content : [];
+            let info = null;
+            let image = null;
+            for (const block of blocks) {
+              if (!block || typeof block !== "object") continue;
+              if (!info && block.type === "text" && typeof block.text === "string") {
+                try {
+                  const parsed = JSON.parse(block.text);
+                  if (parsed && typeof parsed === "object") info = parsed;
+                } catch {
+                  /* ignore non-JSON text blocks */
+                }
+              }
+              if (
+                !image &&
+                block.type === "image" &&
+                typeof block.data === "string" &&
+                typeof block.mimeType === "string"
+              ) {
+                image = block;
+              }
+            }
+            if (image && phase === "signing_in") {
+              screen.src = "data:" + image.mimeType + ";base64," + image.data;
+              screen.hidden = false;
+              if (hint) hint.hidden = false;
+            }
+            if (!info) {
+              schedulePoll(POLL_RETRY_MS);
+              return;
+            }
+            if (typeof info.pageId === "string" && info.pageId) pageId = info.pageId;
+            if (typeof info.geometry === "string" && info.geometry) geometry = info.geometry;
+            if (typeof info.hash === "string" && info.hash) lastHash = info.hash;
+
+            if (info.access !== "full") {
+              phase = "problem";
+              dropPending();
+              showProblem("This sign-in view has expired or was replaced. Ask the assistant to open the sign-in again.");
+              return;
+            }
+            const nextState = typeof info.state === "string" ? info.state : "signing_in";
+            if (nextState === "signed_in") {
+              phase = "signed_in";
+              dropPending();
+              setStatus("Signed in. Return to the chat and retry your request.", "ok");
+              if (hint) hint.hidden = true;
+              return;
+            }
+            if (nextState === "failed" || nextState === "timeout" || nextState === "cancelled") {
+              phase = nextState;
+              dropPending();
+              const reason =
+                typeof info.reason === "string" && info.reason.trim() ? info.reason.trim().slice(0, 300) : "";
+              const fallback =
+                nextState === "timeout"
+                  ? "Sign-in timed out. Ask the assistant to open the sign-in again."
+                  : nextState === "cancelled"
+                    ? "Sign-in was cancelled. Ask the assistant to open the sign-in again."
+                    : "Sign-in failed. Ask the assistant to open the sign-in again.";
+              showProblem(reason || fallback);
+              return;
+            }
+            phase = "signing_in";
+            const waiting = Boolean(info.unavailable || info.pending);
+            setStatus(
+              waiting
+                ? "Signing in to Quizlet — waiting for the sign-in page…"
+                : "Signing in to Quizlet — complete the steps above.",
+              "progress",
+            );
+            schedulePoll(POLL_INTERVAL_MS);
+          } catch {
+            if (!stopped && gen === generation && phase === "signing_in") schedulePoll(POLL_RETRY_MS);
+          } finally {
+            polling = false;
+            if (pollQueued) {
+              pollQueued = false;
+              if (!stopped && phase === "signing_in") schedulePoll(50);
+            }
+          }
+        }
+
+        function scheduleFlush() {
+          if (!canInput()) return;
+          if (queue.length >= FLUSH_IMMEDIATE_AT) {
+            flush();
+            return;
+          }
+          if (flushTimer !== null) return;
+          flushTimer = setTimeout(() => {
+            flushTimer = null;
+            flush();
+          }, FLUSH_DELAY_MS);
+        }
+
+        function pushEvent(event) {
+          if (!canInput()) return false;
+          if (queue.length >= MAX_QUEUE_EVENTS) return false;
+          queue.push(event);
+          scheduleFlush();
+          return true;
+        }
+
+        async function flush() {
+          if (flushTimer !== null) {
+            clearTimeout(flushTimer);
+            flushTimer = null;
+          }
+          if (flushing || !canInput() || queue.length === 0) return;
+          flushing = true;
+          const gen = generation;
+          let changed = false;
+          try {
+            while (queue.length > 0 && canInput() && gen === generation) {
+              const batch = [];
+              let textBudget = 0;
+              while (queue.length > 0 && batch.length < MAX_BATCH_EVENTS) {
+                const next = queue[0];
+                const len =
+                  next && (next.type === "type" || next.type === "paste") && typeof next.text === "string"
+                    ? next.text.length
+                    : 0;
+                if (len > MAX_BATCH_TEXT) {
+                  queue.shift();
+                  continue;
+                }
+                if (len > 0 && batch.length > 0 && textBudget + len > MAX_BATCH_TEXT) break;
+                textBudget += len;
+                batch.push(queue.shift());
+              }
+              if (batch.length === 0) continue;
+              try {
+                await app.callServerTool({
+                  name: "login_view_input",
+                  arguments: { grant, attemptId, pageId, geometry, events: batch },
+                });
+                changed = true;
+              } catch {
+                /* drop the batch; the next poll surfaces any problem */
+              }
+              if (stopped || gen !== generation) break;
+            }
+          } finally {
+            flushing = false;
+            if (queue.length > 0 && canInput()) scheduleFlush();
+            if (changed && !stopped && phase === "signing_in") schedulePoll(40);
+          }
+        }
+
+        function fractionFromEvent(event) {
+          const rect = screen.getBoundingClientRect();
+          if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+          const x = (event.clientX - rect.left) / rect.width;
+          const y = (event.clientY - rect.top) / rect.height;
+          if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+          return { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
+        }
+
+        screen.addEventListener("click", (event) => {
+          try {
+            screen.focus();
+          } catch {
+            /* ignore focus failures */
+          }
+          if (!canInput()) return;
+          const pos = fractionFromEvent(event);
+          if (!pos) return;
+          const button = event.button === 1 ? "middle" : event.button === 2 ? "right" : "left";
+          pushEvent({ type: "click", x: pos.x, y: pos.y, button });
+          event.preventDefault();
+        });
+
+        screen.addEventListener(
+          "wheel",
+          (event) => {
+            if (!canInput()) return;
+            const pos = fractionFromEvent(event);
+            if (!pos) return;
+            pushEvent({ type: "wheel", x: pos.x, y: pos.y, dy: event.deltaY });
+            event.preventDefault();
+          },
+          { passive: false },
+        );
+
+        screen.addEventListener("keydown", (event) => {
+          if (!canInput()) return;
+          if (event.isComposing || event.key === "Process" || event.keyCode === 229) return;
+          const key = typeof event.key === "string" ? event.key : "";
+          if (!key) return;
+          const modifiers = [];
+          if (event.altKey) modifiers.push("Alt");
+          if (event.ctrlKey) modifiers.push("Control");
+          if (event.metaKey) modifiers.push("Meta");
+          if (event.shiftKey) modifiers.push("Shift");
+          const commandModifier = event.ctrlKey || event.metaKey || event.altKey;
+          if (commandModifier) {
+            if (key.length > 16) return;
+            pushEvent({ type: "key", key, modifiers });
+            event.preventDefault();
+            return;
+          }
+          if (key.length === 1) {
+            pushEvent({ type: "type", text: key });
+            event.preventDefault();
+            return;
+          }
+          if (NAMED_KEYS.has(key)) {
+            pushEvent({ type: "key", key, modifiers: event.shiftKey ? ["Shift"] : [] });
+            event.preventDefault();
+          }
+        });
+
+        screen.addEventListener("paste", (event) => {
+          if (!canInput()) return;
+          const clipboard = event.clipboardData || window.clipboardData;
+          if (!clipboard || typeof clipboard.getData !== "function") return;
+          let text = "";
+          try {
+            text = String(clipboard.getData("text") || "");
+          } catch {
+            text = "";
+          }
+          event.preventDefault();
+          if (!text) return;
+          pushEvent({ type: "paste", text: text.slice(0, MAX_TEXT_EVENT) });
+        });
+      }
+    </script>
+  </body>
+</html>

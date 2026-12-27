@@ -1,0 +1,108 @@
+name: Bug report
+description: Report a problem with the quizlet-mcp server or the quizlet CLI.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem.
+
+        **Do not include Quizlet session cookies, tokens, passwords, or other account secrets.** Remove `Cookie`, `CS-Token`, and `X-Quizlet-API-Security-ID` headers, private set or class content, and any account details you do not want public. Report security issues privately through [GitHub Security Advisories](https://github.com/d4jl/quizlet-mcp/security/advisories/new) instead.
+
+        This is an unofficial project that uses Quizlet's private web API, so some failures come from Quizlet changing or blocking endpoints.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checks
+      options:
+        - label: I searched existing issues and Discussions and did not find a duplicate.
+          required: true
+        - label: I am using the latest release of @d4jl/quizlet-mcp.
+          required: true
+        - label: This report contains no cookies, tokens, passwords, or account secrets.
+          required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: 'Describe the problem. Include the tool name (for example `sets_list` or `auth_login`), the error code from `_meta["quizlet-mcp/error"].code` if there is one, and the exact message you saw.'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `npx -y @d4jl/quizlet-mcp login` and sign in
+        2. Ask the agent to ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      description: The version you installed (for example 0.1.0).
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: How are you running it?
+      options:
+        - "npx -y @d4jl/quizlet-mcp"
+        - Globally installed npm package
+        - Local clone
+        - Other (described under What happened?)
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      description: The client and version, for example Claude Desktop, Cursor, Codex CLI, or CLI only.
+      placeholder: Claude Desktop 1.x
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and Node.js version
+      placeholder: Windows 11, Node.js 22.20.0
+    validations:
+      required: true
+  - type: dropdown
+    id: storage
+    attributes:
+      label: Session storage
+      description: What `quizlet status` or `auth_status` reports, if you know.
+      options:
+        - Don't know / not applicable
+        - auto (OS credential store)
+        - auto (file fallback)
+        - keyring
+        - file (session.json)
+    validations:
+      required: false
+  - type: textarea
+    id: output
+    attributes:
+      label: Redacted output or logs (optional)
+      description: Paste tool results or CLI output after removing cookies, tokens, passwords, and private Quizlet content.
+      render: text
+  - type: checkboxes
+    id: redaction
+    attributes:
+      label: Redaction confirmation
+      options:
+        - label: I have removed cookies, tokens, passwords, and private Quizlet content from everything I pasted above.
+          required: true
