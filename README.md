@@ -1,54 +1,170 @@
-# Quizlet MCP
+# MCP Server for Quizlet
 <!-- mcp-name: io.github.d4jl/quizlet-mcp -->
 
-[![npm version](https://img.shields.io/npm/v/@d4jl/quizlet-mcp.svg)](https://www.npmjs.com/package/@d4jl/quizlet-mcp)
-[![CI](https://github.com/d4jl/quizlet-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/d4jl/quizlet-mcp/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+<p align="left">
+  <a href="https://www.npmjs.com/package/@d4jl/quizlet-mcp" target="_blank"><img src="https://img.shields.io/npm/v/@d4jl/quizlet-mcp?color=blue" alt="npm"></a>
+  <a href="https://github.com/d4jl/quizlet-mcp/actions/workflows/ci.yml" target="_blank"><img src="https://github.com/d4jl/quizlet-mcp/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI Status"></a>
+  <a href="https://github.com/d4jl/quizlet-mcp/blob/main/LICENSE" target="_blank"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License"></a>
+</p>
 
-`@d4jl/quizlet-mcp` is an unofficial MCP (Model Context Protocol) server and CLI for Quizlet. It runs locally on your machine, speaks MCP over stdio, and acts on Quizlet through a browser session you create yourself by signing in to your own account. Your agent can list, search, create, copy, and edit sets and cards, manage images, folders, classes, and schools, and run local study sessions — without storing your password on disk.
+Open-source MCP server and CLI that connects Quizlet to Claude, ChatGPT, Codex, Cursor and any other MCP client. It runs on your machine with your own browser session. Your agent lists, searches, creates, copies and edits sets and cards, manages images, folders, classes and schools, and runs local study sessions — without storing your password on disk.
 
-> Unofficial project. Not affiliated with, sponsored by, or endorsed by Quizlet, Inc. 'Quizlet' is a trademark of Quizlet, Inc. and is used only to describe interoperability. Use your own account; you must comply with Quizlet's Terms of Service and your school's academic-integrity policy. Quizlet may change or block its endpoints at any time. Provided as is, without warranty.
+> Independent open-source project. Not affiliated with, sponsored by, or endorsed by Quizlet, Inc. "Quizlet" is a trademark of Quizlet, Inc. and is used only to describe interoperability. Use your own account and comply with Quizlet's Terms of Service and your school's academic-integrity policy. Quizlet may change or block its endpoints at any time. Provided as is, without warranty.
+
+## Tools
+
+Every tool is listed below: 46 model-visible tools, plus 3 app-only tools (`login_view_attach`, `login_view_frame`, `login_view_input`) that only the in-chat sign-in view calls — 49 tools in total. Mutating tools (including `auth_logout`) require `confirm: true`; read-only tools and the local `study_*` tools do not. See [Confirmations and errors](#confirmations-and-errors) for what `confirm` does and does not guarantee.
+
+### Auth and session
+
+| Tool | Description |
+| --- | --- |
+| `auth_login` | Opens a dedicated Chrome window for manual Quizlet sign-in; waits briefly, then continues in the background. |
+| `open_login` | Shows the Quizlet sign-in inside the chat in MCP Apps clients (streaming screenshots and forwarding input); falls back to `auth_login` when the client cannot render the view. |
+| `auth_status` | Reports local session state; no network and no browser. |
+| `auth_logout` | Clears the saved session (keyring and file fallback), the dedicated Chrome profile and any open sign-in view. |
+
+### Sets
+
+| Tool | Description |
+| --- | --- |
+| `sets_list` | Lists the sets in your Quizlet library. |
+| `sets_search` | Searches public Quizlet sets by keyword. |
+| `set_get` | Gets a set's details; set `includeCards` to also return its cards. |
+| `set_create` | Creates an empty draft set (Quizlet requires at least two cards before publishing). Visibility defaults to Everyone (`accessType: 2`); pass `accessType: 0` for Just me. |
+| `set_create_with_cards` | Creates a set and all of its cards in one call, sending the cards as a single batch request; can publish immediately. Visibility defaults to Everyone (`accessType: 2`); pass `accessType: 0` for Just me. |
+| `set_update` | Changes a set's title, description, languages or visibility. |
+| `set_publish` | Publishes a draft set (Quizlet requires at least two cards). |
+| `set_unpublish` | Hides a published set by making it private (`accessType: 0`, "Just me"). Quizlet's API cannot clear the published timestamp, so this does not revert the set to a draft. |
+| `set_delete` | Permanently deletes a set and its cards. |
+| `set_copy` | Client-side copy: reads a set (cards, rich text, images) and creates a new private set with it, optionally published. |
+
+### Cards
+
+| Tool | Description |
+| --- | --- |
+| `cards_list` | Lists a set's cards, including text and term/definition images. |
+| `cards_add` | Adds several cards to a set in one batch request. |
+| `card_add` | Adds a single card, with optional rich text. |
+| `card_update` | Updates a card's term, definition, rich text or position. |
+| `card_delete` | Permanently deletes a card. |
+
+### Images
+
+| Tool | Description |
+| --- | --- |
+| `image_upload` | Uploads a local PNG, JPEG, WebP or GIF image (max 10 MB) to Quizlet and returns its image record. |
+| `image_search` | Searches Quizlet's built-in image library. |
+| `image_upload_and_attach` | Uploads a local image and attaches it to a card's `term` or `definition` side, replacing any image already there. |
+| `image_remove` | Removes the image from a card's `term` or `definition` side. |
+
+### Folders
+
+| Tool | Description |
+| --- | --- |
+| `folders_list` | Lists your folders. |
+| `folder_get` | Gets a folder's details and the sets it contains. |
+| `folder_create` | Creates a folder. |
+| `folder_update` | Renames a folder or changes its description. |
+| `folder_delete` | Deletes a folder; the sets inside it are not deleted. |
+| `folder_add_set` | Adds (saves) a set to a folder. |
+| `folder_remove_set` | Removes a set from a folder; the set itself is not deleted. |
+
+### Classes and schools
+
+| Tool | Description |
+| --- | --- |
+| `schools_search` | Searches Quizlet's school directory; use the returned school ID for `class_create`. |
+| `classes_list` | Lists the classes you belong to. |
+| `class_get` | Gets a class's details with its sets and members. |
+| `class_create` | Creates a class (a school ID from `schools_search` is required). |
+| `class_update` | Updates a class's title, description, school or member permissions. |
+| `class_join` | Joins a class by ID. |
+| `class_leave` | Leaves a class you belong to. |
+| `class_delete` | Permanently deletes a class you own; the sets themselves remain. |
+| `class_add_set` | Adds a set to a class. |
+| `class_remove_set` | Removes a set from a class; the set itself is not deleted. |
+
+### Account
+
+| Tool | Description |
+| --- | --- |
+| `account_get` | Returns your Quizlet account profile. |
+
+### Study (local progress)
+
+| Tool | Description |
+| --- | --- |
+| `study_start` | Starts a local study session from a set's cards in `flashcards`, `recall` or `multiple-choice` mode. |
+| `study_answer` | Records an answer (`correct`, or a typed `response` to grade) and advances to the next card. |
+| `study_status` | Shows progress and the current card of a study session. |
+| `study_end` | Ends a study session early; progress so far stays in the local session file. |
+
+Study sessions keep a local copy of their cards (term, definition, image URLs) and answers in `study-sessions.json` (`0600` on macOS and Linux; up to 100 sessions, completed ones pruned after 7 days). They never sync progress with Quizlet.
+
+### Advanced
+
+| Tool | Description |
+| --- | --- |
+| `remote_request` | Advanced escape hatch: sends a request to a same-origin Quizlet path using the saved session. Non-GET requests and `_method` overrides require `confirm: true`; GET requests cannot include a body. |
+
+`set_create_with_cards` and `cards_add` send all of their cards in a single request. When creating a set, use `set_create_with_cards` with `publication: "draft"` (the default) and publish later with `set_publish`. In the Quizlet web editor you can also use Import to paste a term/definition list if you prefer.
 
 ## Ask your agent
 
-Once the server is connected and you have signed in, you can ask in plain language:
+`set_create_with_cards` creates a set and all of its cards in one request:
 
-- "Add these ten biology terms as cards to a new draft set called 'Bio 101 – Chapter 4'." → `set_create_with_cards`
-- "Find my 'Spanish 101' set, copy it as 'Spanish 101 – Midterm', and add the five new words to the copy." → `sets_search`, `set_copy`, `cards_add`
-- "Upload ./diagram.png and attach it to the definition side of the first card in set 123456789, then start a multiple-choice study session on that set." → `cards_list`, `image_upload_and_attach`, `study_start`
+```text
+Add these ten biology terms as cards
+to a new draft set called "Bio 101 – Chapter 4".
+```
 
-Every tool that changes Quizlet (and `auth_logout`) requires `confirm: true`, and destructive tools carry MCP `destructiveHint` annotations. `confirm` is supplied by the model, so it is an intent guard rather than a security boundary — your MCP client's tool-approval prompt is what actually stops the model from changing your account on its own, so keep approvals on for write tools.
+`sets_search`, `set_copy` and `cards_add` find a set, copy it and extend the copy:
 
-## Install
+```text
+Find my "Spanish 101" set, copy it as
+"Spanish 101 – Midterm", and add the five new words to the copy.
+```
 
-Requirements:
+`image_upload_and_attach` and `study_start` attach an image and start studying:
 
-- Node.js 22 or newer
-- Google Chrome or Chromium (used only for the interactive sign-in; set `QUIZLET_CHROME_PATH` if it is not found automatically)
-- A Quizlet account
+```text
+Upload ./diagram.png and attach it to the definition side
+of the first card in set 123456789, then start a
+multiple-choice study session on that set.
+```
 
-### 1. Sign in once
+---
+
+## Install the Quizlet MCP Server
+
+**Prerequisites:** [Node.js 22 or newer](https://nodejs.org/), Google Chrome or Chromium (used only for the interactive sign-in; set `QUIZLET_CHROME_PATH` if it is not found automatically), and a Quizlet account.
+
+### Connect Quizlet to any MCP client with npx (Recommended)
+
+#### 1. Sign in once
 
 ```sh
 npx -y @d4jl/quizlet-mcp login
 ```
 
-A dedicated Chrome window opens; sign in to Quizlet there. See [Sign in](#sign-in) for details.
+A dedicated Chrome window opens on Quizlet's sign-in page; sign in there. The session is saved automatically and the window closes. See [Sign in](#sign-in) for details.
 
-### 2. Add the server to your MCP client
-
-Add this entry to your client's MCP configuration:
+#### 2. Add the server to your MCP client
 
 ```json
 {
   "mcpServers": {
     "quizlet": {
       "command": "npx",
-      "args": ["-y","@d4jl/quizlet-mcp"]
+      "args": ["-y", "@d4jl/quizlet-mcp"]
     }
   }
 }
 ```
+
+<details>
+<summary><b>🔧 Client configuration</b></summary>
 
 - **Claude Desktop** — open Settings → Developer → Edit Config and add the entry to `claude_desktop_config.json` (`%APPDATA%\Claude\claude_desktop_config.json` on Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS), then restart Claude Desktop.
 - **Cursor** — add the entry to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` in a project, or add the server from Settings → MCP, then reload.
@@ -60,9 +176,10 @@ Add this entry to your client's MCP configuration:
   args = ["-y", "@d4jl/quizlet-mcp"]
   ```
 
-On Windows, if your client cannot launch `npx` directly, use `"command": "cmd"` with `"args": ["/c", "npx", "-y", "@d4jl/quizlet-mcp"]`.
+- **Windows** — if your client cannot launch `npx` directly, use `"command": "cmd"` with `"args": ["/c", "npx", "-y", "@d4jl/quizlet-mcp"]`.
+- **Binaries** — the package installs two: `quizlet-mcp` (the MCP stdio server used by the configuration above) and `quizlet` (the CLI).
 
-The package installs two binaries: `quizlet-mcp` (the MCP stdio server, used by the configuration above) and `quizlet` (the CLI).
+</details>
 
 ## Sign in
 
@@ -72,39 +189,39 @@ The package installs two binaries: `quizlet-mcp` (the MCP stdio server, used by 
 
 When `auth_login` is called through MCP, it waits briefly (20 seconds by default) so a quick sign-in finishes in the same call. If you need longer, it returns a pending status and keeps waiting in the background (up to `QUIZLET_LOGIN_TIMEOUT_SECONDS`, 300 seconds by default). Finish in the Chrome window, then check `auth_status`. The CLI command `quizlet login` waits until sign-in completes or the timeout expires.
 
-CLI commands (binary `quizlet`):
-
-```sh
-quizlet login    # open the sign-in window and save the session
-quizlet status   # show local session state (no network, no browser)
-quizlet logout   # remove the saved session and the dedicated Chrome profile
-```
+| Command (binary `quizlet`) | Description |
+| --- | --- |
+| `quizlet login` | Opens the sign-in window and saves the session. |
+| `quizlet status` | Shows local session state (no network, no browser). |
+| `quizlet logout` | Removes the saved session and the dedicated Chrome profile. |
 
 If the package is not installed globally, run the same commands with `npx -y -p @d4jl/quizlet-mcp quizlet <command>`.
 
 ### In-chat sign-in (MCP Apps)
 
-In clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (such as Claude Desktop, Claude web, ChatGPT, VS Code Copilot, Cursor, Goose, Postman, and MCP Inspector), `open_login` shows the Quizlet sign-in inside a chat view instead of switching to a separate window. The view streams screenshots of the dedicated sign-in Chrome window and forwards your clicks, scrolling, keystrokes, typing, and paste to it. You still sign in to Quizlet itself, and no password is stored. When the view says "Signed in", retry the original request.
+In clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (such as Claude Desktop, Claude web, ChatGPT, VS Code Copilot, Cursor, Goose, Postman, and MCP Inspector), `open_login` shows the Quizlet sign-in inside a chat view instead of switching to a separate window. The view streams screenshots of the dedicated sign-in Chrome window and forwards your clicks, scrolling, keystrokes, typing and paste to it. You still sign in to Quizlet itself, and no password is stored. When the view says "Signed in", retry the original request.
 
 - **Typing in the view passes through the MCP server.** Keystrokes and pasted text become `login_view_input` tool arguments (never logged or persisted by the server) before being forwarded to the dedicated Chrome window. If you want your password to stay only inside Chrome, use `auth_login` or `quizlet login` instead.
 - **Clients without MCP Apps support** (for example Claude Code or OpenCode) cannot render the view; `open_login` then falls back to the normal `auth_login` Chrome-window flow.
-- **ChatGPT desktop app / Codex host:** local MCP Apps rendering is behind Codex's under-development `enable_mcp_apps` flag. Add `[features]` with `enable_mcp_apps = true` to `~/.codex/config.toml` (or run `codex features enable enable_mcp_apps`) and restart the app. Without it the client does not advertise MCP Apps to local MCP servers, and `open_login` uses the Chrome-window fallback above.
-- **App-only helpers.** The view talks to three tools that are marked app-only for the host: `login_view_attach`, `login_view_frame`, and `login_view_input`. The short-lived open id from `open_login` is exchanged for a polling grant (valid for 30 minutes, replaced by each new `open_login`, and cleared by `auth_logout`); the grant is passed only in tool metadata, never in model-visible text. App-only visibility is enforced by the host, so see [SECURITY.md](SECURITY.md#security-model-and-known-limitations) for the trust model. Grant state is kept in `login-view.json` so the separate server processes a desktop host may use for model calls and view calls share the same sign-in.
+- **ChatGPT desktop app / Codex host.** Local MCP Apps rendering is behind Codex's under-development `enable_mcp_apps` flag. Add `[features]` with `enable_mcp_apps = true` to `~/.codex/config.toml` (or run `codex features enable enable_mcp_apps`) and restart the app. Without it the client does not advertise MCP Apps to local MCP servers, and `open_login` uses the Chrome-window fallback above.
+- **App-only helpers.** The view talks to three tools that are marked app-only for the host: `login_view_attach`, `login_view_frame` and `login_view_input`. The short-lived open id from `open_login` is exchanged for a polling grant (valid for 30 minutes, replaced by each new `open_login`, and cleared by `auth_logout`); the grant is passed only in tool metadata, never in model-visible text. App-only visibility is enforced by the host, so see [SECURITY.md](SECURITY.md#security-model-and-known-limitations) for the trust model. Grant state is kept in `login-view.json` so the separate server processes a desktop host may use for model calls and view calls share the same sign-in.
 - **If the view does not load or reports that it could not open the sign-in.** Update to the latest package and restart the client; if it still fails (some hosts or older builds cannot attach app views to local stdio servers), use `auth_login` instead.
 
-### Environment variables
+## Configuration
 
-| Variable | Default | Notes |
+Every variable is optional; defaults are shown below. See [`.env.example`](.env.example) for a copyable template, which also lists the test-only `QUIZLET_MOCK` switch.
+
+| Variable | Default | Description |
 | --- | --- | --- |
-| `QUIZLET_DATA_DIR` | `~/.quizlet-mcp` | Where the Chrome profile, session, state, and study progress are kept. |
+| `QUIZLET_DATA_DIR` | `~/.quizlet-mcp` | Where the Chrome profile, session, state and study progress are kept. |
 | `QUIZLET_CHROME_PATH` | auto-detected | Path to the Chrome or Chromium executable used for sign-in. `CHROME_PATH` is honored as a fallback. |
-| `QUIZLET_SESSION_STORAGE` | `auto` | `auto`, `keyring`, or `file`. `auto` uses the OS credential store when the optional `@napi-rs/keyring` module is available and otherwise falls back to `session.json`; `keyring` requires the OS credential store; `file` always uses `session.json`. |
-| `QUIZLET_HTTP_TIMEOUT_MS` | `20000` | Timeout for each HTTP request to Quizlet. |
+| `QUIZLET_SESSION_STORAGE` | `auto` | `auto`, `keyring` or `file`. `auto` uses the OS credential store when the optional `@napi-rs/keyring` module is available and otherwise falls back to `session.json`; `keyring` requires the OS credential store; `file` always uses `session.json`. |
+| `QUIZLET_HTTP_TIMEOUT_MS` | `20000` | Timeout for each HTTP request to Quizlet, in milliseconds. |
 | `QUIZLET_LOGIN_TIMEOUT_SECONDS` | `300` | How long a login attempt waits for you to finish in the browser. |
 
-See [`.env.example`](.env.example) for a copyable template. It also lists the test-only `QUIZLET_MOCK` switch.
+## Sessions and privacy
 
-## How sessions are stored
+### How sessions are stored
 
 Everything is kept in `~/.quizlet-mcp/` (override with `QUIZLET_DATA_DIR`):
 
@@ -122,7 +239,7 @@ Everything is kept in `~/.quizlet-mcp/` (override with `QUIZLET_DATA_DIR`):
 - **Windows note.** `session.json` protection relies on the ACL of your user profile.
 - **Logout.** `quizlet logout` (or `auth_logout` with `confirm: true`) clears the saved session from the OS keyring and `session.json`, deletes `profile/` and `login-view.json`, and marks the local state as signed out. It works offline and does not need Chrome.
 
-## Privacy
+### Privacy
 
 - Runs locally on your machine as a stdio process launched by your MCP client. There is no hosted backend.
 - No telemetry, analytics, or usage reporting.
@@ -130,112 +247,17 @@ Everything is kept in `~/.quizlet-mcp/` (override with `QUIZLET_DATA_DIR`):
 - Your session never leaves your machine except as part of requests sent to Quizlet.
 - The in-chat sign-in view is served from a local MCP resource with the bundled `@modelcontextprotocol/ext-apps` client inlined; it makes no network requests of its own.
 
-## Tool reference
-
-Every tool is listed below. The server exposes 46 model-visible tools, plus 3 app-only tools (`login_view_attach`, `login_view_frame`, `login_view_input`) that only the in-chat sign-in view calls — 49 tools in total. Mutating tools (including `auth_logout`) require `confirm: true`; read-only tools and the local `study_*` tools do not. See [Confirmations and errors](#confirmations-and-errors) for what `confirm` does and does not guarantee.
-
-### Auth & session
-
-| Tool | Description |
-| --- | --- |
-| `auth_login` | Opens a dedicated Chrome window for manual Quizlet sign-in; waits briefly, then continues in the background. |
-| `open_login` | Shows the Quizlet sign-in inside the chat in MCP Apps clients (streaming screenshots and forwarding input); falls back to `auth_login` when the client cannot render the view. |
-| `auth_status` | Reports local session state; no network and no browser. |
-| `auth_logout` | Clears the saved session (keyring and file fallback), the dedicated Chrome profile, and any open sign-in view. Requires `confirm: true`. |
-
-### Sets
-
-| Tool | Description |
-| --- | --- |
-| `sets_list` | Lists sets owned by your Quizlet account. |
-| `sets_search` | Searches public Quizlet sets by keyword. |
-| `set_get` | Gets a set's details; set `includeCards` to also return its cards. |
-| `set_create` | Creates an empty draft set (Quizlet requires at least two cards before publishing). Visibility defaults to Everyone (`accessType: 2`); pass `accessType: 0` for Just me. |
-| `set_create_with_cards` | Creates a set and all of its cards in one call, sending the cards as a single batch request; can publish immediately. Visibility defaults to Everyone (`accessType: 2`); pass `accessType: 0` for Just me. |
-| `set_update` | Changes a set's title, description, languages, or visibility. |
-| `set_publish` | Publishes a draft set (Quizlet requires at least two cards). |
-| `set_unpublish` | Hides a published set by making it private (`accessType: 0`, "Just me"). Quizlet's API cannot clear the published timestamp, so this does not revert the set to a draft. |
-| `set_delete` | Permanently deletes a set and its cards. |
-| `set_copy` | Client-side copy: reads a set (cards, rich text, images) and creates a new private set with it, optionally published. |
-
-### Cards
-
-| Tool | Description |
-| --- | --- |
-| `cards_list` | Lists a set's cards, including text and term/definition images. |
-| `cards_add` | Adds several cards to a set in one batch request. |
-| `card_add` | Adds a single card, with optional rich text. |
-| `card_update` | Updates a card's term, definition, rich text, or position. |
-| `card_delete` | Permanently deletes a card. |
-
-### Images
-
-| Tool | Description |
-| --- | --- |
-| `image_upload` | Uploads a local PNG, JPEG, WebP, or GIF image (max 10 MB) to Quizlet and returns its image record. |
-| `image_search` | Searches Quizlet's built-in image library. |
-| `image_upload_and_attach` | Uploads a local image and attaches it to a card's `term` or `definition` side, replacing any image already there (the upload step is best-effort). |
-| `image_remove` | Removes the image from a card's `term` or `definition` side. |
-
-### Folders
-
-| Tool | Description |
-| --- | --- |
-| `folders_list` | Lists your folders. |
-| `folder_get` | Gets a folder's details and the sets it contains. |
-| `folder_create` | Creates a folder. |
-| `folder_update` | Renames a folder or changes its description (best-effort). |
-| `folder_delete` | Deletes a folder; the sets inside it are not deleted. |
-| `folder_add_set` | Adds (saves) a set to a folder. |
-| `folder_remove_set` | Removes a set from a folder; the set itself is not deleted. |
-
-### Classes & schools
-
-| Tool | Description |
-| --- | --- |
-| `schools_search` | Searches Quizlet's school directory (use it to find the school ID for `class_create`). |
-| `classes_list` | Lists the classes you belong to. |
-| `class_get` | Gets a class's details with its sets and members. |
-| `class_create` | Creates a class (a school ID from `schools_search` is required). |
-| `class_update` | Updates a class's title, description, school, or member permissions. |
-| `class_join` | Joins a class by ID. |
-| `class_leave` | Leaves a class you belong to (best-effort). |
-| `class_delete` | Permanently deletes a class you own; the sets themselves remain. |
-| `class_add_set` | Adds a set to a class. |
-| `class_remove_set` | Removes a set from a class; the set itself is not deleted. |
-
-### Account
-
-| Tool | Description |
-| --- | --- |
-| `account_get` | Returns your Quizlet account profile. |
-
-### Study (local progress)
-
-| Tool | Description |
-| --- | --- |
-| `study_start` | Starts a local study session from a set's cards in `flashcards`, `recall`, or `multiple-choice` mode. |
-| `study_answer` | Records an answer (`correct`, or a typed `response` to grade) and advances to the next card. |
-| `study_status` | Shows progress and the current card of a study session. |
-| `study_end` | Ends a study session early; progress so far stays in the local session file. |
-
-Study sessions keep a local copy of the session's cards (term, definition, image URLs) and answers in `study-sessions.json` (`0600` on macOS and Linux; up to 100 sessions, completed ones pruned after 7 days). They never sync progress with Quizlet.
-
-### Advanced
-
-| Tool | Description |
-| --- | --- |
-| `remote_request` | Advanced escape hatch: sends a request to a same-origin Quizlet path using the saved session. Non-GET requests and `_method` overrides require `confirm: true`; GET requests cannot include a body. |
-
-### Best-effort tools
-
-`class_leave`, `folder_update`, and the upload step of `image_upload_and_attach` are best-effort; each depends on Quizlet's current web API. Quizlet does not publish these endpoints, so any of them (including the rest) can change or stop working without notice. Most endpoints were verified against Quizlet's live web API on 2026-12-27 using scratch content.
-
 ## Confirmations and errors
 
-**Confirmations.** Every mutating tool requires `confirm: true` when called through MCP (including `auth_logout`), or `--confirm true` for `quizlet raw` on the CLI; a call without confirmation is refused before anything is sent. `remote_request` requires `confirm: true` for any non-GET method and for any path carrying a `_method` override (including URL-encoded forms). Note that the model supplies `confirm` itself: it prevents accidental calls and signals intent, but user approval comes from your MCP client's tool-approval flow, so keep those prompts enabled for write tools. On the CLI, the equivalent advanced escape hatch is `quizlet raw --path /webapi/... [--method POST --body '{...}'] --confirm true`.
+### Confirmations
 
-**Errors.** Tool failures are returned as MCP tool results with `isError: true` and a machine-readable code in `_meta["quizlet-mcp/error"]`:
+Every mutating tool requires `confirm: true` when called through MCP (including `auth_logout`), or `--confirm true` for `quizlet raw` on the CLI; a call without confirmation is refused before anything is sent. `remote_request` requires `confirm: true` for any non-GET method and for any path carrying a `_method` override (including URL-encoded forms). Destructive tools also carry MCP `destructiveHint` annotations.
+
+Note that the model supplies `confirm` itself: it prevents accidental calls and signals intent, but user approval comes from your MCP client's tool-approval flow, so keep those prompts enabled for write tools. On the CLI, the equivalent advanced escape hatch is `quizlet raw --path /webapi/... [--method POST --body '{...}'] --confirm true`.
+
+### Errors
+
+Tool failures are returned as MCP tool results with `isError: true` and a machine-readable code in `_meta["quizlet-mcp/error"]`:
 
 ```json
 {
@@ -260,20 +282,34 @@ Study sessions keep a local copy of the session's cards (term, definition, image
 
 Error messages never include session cookies or tokens; upstream Quizlet error details are stripped of markup and length-capped.
 
-## Adding many cards at once
-
-`set_create_with_cards` and `cards_add` send all of their cards in a single request. When creating a set, use `set_create_with_cards` with `publication: "draft"` (the default) and publish later with `set_publish`. In the Quizlet web editor you can also use Import to paste a term/definition list if you prefer.
-
 ## Troubleshooting
+
+<details>
+<summary><b>❗ Login issues</b></summary>
 
 - **Blocked, 403, or Cloudflare challenge (`blocked_or_captcha`)** — Quizlet may challenge requests, especially from VPNs, datacenter IPs, or after bursts. Disconnect the VPN, complete the challenge in the dedicated Chrome window (or run `quizlet login` again), and retry.
 - **Session expired (`auth_required`)** — call `auth_login` (or `quizlet login`) to sign in again. The saved session is replaced only after the new sign-in validates.
 - **Login still pending (`login_pending`)** — finish signing in in the Chrome window, then call `auth_status`. The background wait keeps running until it succeeds or reaches the login timeout.
-- **Chrome not found (`browser_unavailable`)** — install Google Chrome or Chromium, or set `QUIZLET_CHROME_PATH` to the Chrome/Chromium executable.
 - **The browser window did not open** — look for a separate Chrome window on the taskbar; the sign-in window uses the dedicated profile and is not part of your normal Chrome session. If it still does not appear, confirm Chrome is installed (or set `QUIZLET_CHROME_PATH`), close any stale Chrome process using the `~/.quizlet-mcp/profile` directory, and retry `auth_login`.
+
+</details>
+
+<details>
+<summary><b>❗ Browser and session issues</b></summary>
+
+- **Chrome not found (`browser_unavailable`)** — install Google Chrome or Chromium, or set `QUIZLET_CHROME_PATH` to the Chrome/Chromium executable.
 - **Linux keyring** — on Linux the OS credential store is the Secret Service. If it is unavailable (common on minimal desktops, WSL, or containers), keyring operations fail with an `internal` error; set `QUIZLET_SESSION_STORAGE=file` to store the session in `session.json`. With the default `auto`, the file fallback is chosen automatically only when the optional `@napi-rs/keyring` module cannot be loaded.
+
+</details>
+
+<details>
+<summary><b>❗ Request and API issues</b></summary>
+
 - **Quizlet API changes (`upstream_error`, `not_found`, unexpected results)** — the endpoints are unofficial and can change without notice. Update to the latest release first; if the problem persists, open an issue with the error code and tool name (never include cookies or tokens).
 - **Timeouts (`network`)** — if your connection to Quizlet is slow, raise `QUIZLET_HTTP_TIMEOUT_MS` (default `20000`).
+- **Rate limits (`rate_limited`)** — Quizlet rate-limited the request. Wait and retry; a `retry_after` hint (seconds) may be included.
+
+</details>
 
 ## Development
 
@@ -297,25 +333,53 @@ It is never part of `npm test`. In PowerShell, set `$env:QUIZLET_LIVE = "1"` fir
 
 ## FAQ
 
-### Is this safe? Will I get banned?
+<details>
+<summary><strong>Is this safe to use? Will I get banned?</strong></summary>
+<br/>
 
 No tool can promise that. This project signs in through a real Chrome window on your own account, does not bypass captchas or rate limits, and does not store your password. However, Quizlet's Terms of Service restrict automated access and scraping, and Quizlet may limit or block accounts, sessions, or endpoints that use unofficial clients. You use it at your own risk: keep within Quizlet's Terms of Service and your school's academic-integrity policy, and do not use it to scrape or redistribute Quizlet content.
 
-### Does it use the official API?
+</details>
 
-No. Quizlet has no public API for these features. The tools call the same web API endpoints the Quizlet web app uses, with the session from your browser sign-in. Those endpoints are unofficial and can break whenever Quizlet changes them.
+<details>
+<summary><strong>What does this server do to protect my account?</strong></summary>
+<br/>
 
-### Does it store my password?
+It runs locally, signs in only through Quizlet's own Chrome sign-in page, and saves only the resulting session — in your OS credential store when available, otherwise in `session.json` (`0600` on macOS and Linux). Mutating tools require `confirm: true`, and destructive tools carry MCP `destructiveHint` annotations. Because the model supplies `confirm`, treat it as an intent guard rather than a security boundary and keep your MCP client's tool-approval prompts enabled for write tools. See [SECURITY.md](SECURITY.md#security-model-and-known-limitations) for the full trust model.
+
+</details>
+
+<details>
+<summary><strong>Does it use the official Quizlet API?</strong></summary>
+<br/>
+
+No. Quizlet has no public API for these features. The tools call the same web API endpoints the Quizlet web app uses, with the session from your browser sign-in. Those endpoints are unofficial and can change or stop working without notice; most were verified against Quizlet's live web API on 2026-12-27 using scratch content.
+
+</details>
+
+<details>
+<summary><strong>Does it store my password?</strong></summary>
+<br/>
 
 No. You type your password only into Quizlet's own sign-in page in the dedicated Chrome window. Only the resulting session is stored (in your OS credential store or `session.json`), and no password is ever saved.
 
-### Does it collect telemetry?
+</details>
+
+<details>
+<summary><strong>Does it collect telemetry?</strong></summary>
+<br/>
 
 No. There is no analytics or usage reporting. The MCP server runs locally and only contacts `quizlet.com` (see [Privacy](#privacy) for what the sign-in Chrome window loads).
 
-### Where is my data, and how do I remove it?
+</details>
+
+<details>
+<summary><strong>Where is my data, and how do I remove it?</strong></summary>
+<br/>
 
 Everything is under `~/.quizlet-mcp/` unless you set `QUIZLET_DATA_DIR`. Run `quizlet logout` (or call `auth_logout`) to remove the saved session and the sign-in profile, then delete the data directory if you also want to remove local state and study progress.
+
+</details>
 
 ## License
 
