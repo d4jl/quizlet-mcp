@@ -38,6 +38,8 @@ async function setup(t, options = {}) {
     loginManager,
     loginViewHub,
     profileDir,
+    // auth_logout must not reach the real OS keyring from an in-process mock runtime.
+    mock: true,
     defaultWaitSeconds: 20,
     maxWaitSeconds: 60,
   };
