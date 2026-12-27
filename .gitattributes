@@ -1,0 +1,2 @@
+# Shell scripts must keep LF line endings (the Docker entrypoint runs with /bin/sh).
+*.sh text eol=lf
