@@ -140,7 +140,7 @@ multiple-choice study session on that set.
 
 <p align="left">
   <a href="#connect-quizlet-to-any-mcp-client-with-npx-recommended"><img src="https://img.shields.io/badge/npx-Quick_Install-CB3837?style=for-the-badge&logo=npm&logoColor=white" alt="npx - Quick Install"></a>
-  <a href="#claude-desktop"><img src="https://img.shields.io/badge/Claude_Desktop-Setup-d97757?style=for-the-badge&logo=anthropic&logoColor=white" alt="Claude Desktop - Setup"></a>
+  <a href="#claude-desktop-mcp-bundle"><img src="https://img.shields.io/badge/Claude_Desktop-MCPB-d97757?style=for-the-badge&logo=anthropic&logoColor=white" alt="Claude Desktop - MCPB"></a>
   <a href="#codex"><img src="https://img.shields.io/badge/Codex-Setup-24292f?style=for-the-badge&logo=openai&logoColor=white" alt="Codex - Setup"></a>
   <a href="#claude-code"><img src="https://img.shields.io/badge/Claude_Code-Setup-d97757?style=for-the-badge&logo=claude&logoColor=white" alt="Claude Code - Setup"></a>
   <a href="https://cursor.com/install-mcp?name=quizlet&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBkNGpsL3F1aXpsZXQtbWNwIl19" target="_blank"><img src="https://img.shields.io/badge/Cursor-Install-000000?style=for-the-badge&logo=cursor&logoColor=white" alt="Cursor - Install"></a>
@@ -172,11 +172,20 @@ A dedicated Chrome window opens on Quizlet's sign-in page; sign in there. The se
 }
 ```
 
+### Claude Desktop (MCP Bundle)
+
+Claude Desktop can install Quizlet MCP as a one-file extension. Download **[`quizlet-mcp.mcpb`](https://github.com/d4jl/quizlet-mcp/releases/latest/download/quizlet-mcp.mcpb)** from the latest release and open it (or drag it into Claude Desktop) to install the bundled server. No separate package install is needed.
+
+1. Open the downloaded `quizlet-mcp.mcpb` with Claude Desktop and confirm the installation.
+2. Ask Claude to call `auth_login` (opens a dedicated Chrome window) or `open_login` (in-chat sign-in view) and finish signing in to Quizlet.
+
+The bundle declares Node.js 22 or newer and supports macOS, Windows and Linux MCPB clients. Because the optional native `@napi-rs/keyring` module is not bundled, sessions from the extension are kept in `session.json` under `~/.quizlet-mcp` (see [How sessions are stored](#how-sessions-are-stored)).
+
 ### Client setup
 
 #### Claude Desktop
 
-Open Settings → Developer → Edit Config and add the `quizlet` entry above to `claude_desktop_config.json` (`%APPDATA%\Claude\claude_desktop_config.json` on Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS), then restart Claude Desktop.
+To configure Claude Desktop manually instead of using the [MCP Bundle](#claude-desktop-mcp-bundle), open Settings → Developer → Edit Config and add the `quizlet` entry above to `claude_desktop_config.json` (`%APPDATA%\Claude\claude_desktop_config.json` on Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS), then restart Claude Desktop.
 
 #### Codex
 
@@ -267,6 +276,7 @@ Everything is kept in `~/.quizlet-mcp/` (override with `QUIZLET_DATA_DIR`):
 | `study-sessions.json` | Local progress for `study_*` sessions. |
 
 - **OS credential store first.** The session is stored through the optional `@napi-rs/keyring` package when it is installed and loads (macOS Keychain, Windows Credential Manager, Linux Secret Service), under the service `quizlet-mcp` and account `session`. If the module is not available — for example, optional dependencies were skipped — the session is stored in `session.json` instead. On Linux, if the module loads but no Secret Service is reachable, set `QUIZLET_SESSION_STORAGE=file` to use `session.json`.
+- **Claude Desktop MCP Bundle.** The `quizlet-mcp.mcpb` extension omits the optional native `@napi-rs/keyring` module, so sessions from that install are stored in `session.json`.
 - **No password storage.** Sign-in happens only in the Chrome window; only the resulting session is saved.
 - **Profile cookies.** The dedicated Chrome profile in `profile/` keeps Quizlet cookies on disk until `quizlet logout` / `auth_logout` removes it, even when the session itself is stored in the OS keyring.
 - **Windows note.** `session.json` protection relies on the ACL of your user profile.
@@ -353,6 +363,7 @@ npm ci
 npm test           # unit, contract, mock end-to-end, and security tests; no network or real Chrome
 npm run lint
 npm run typecheck
+npm run build:mcpb # builds dist/quizlet-mcp.mcpb for Claude Desktop; node scripts/check-mcpb.js smoke-tests it
 ```
 
 `npm run verify-live` is an opt-in smoke test that talks to the real `quizlet.com` API using your saved session (run `quizlet login` first). It refuses to run unless `QUIZLET_LIVE=1` is set:

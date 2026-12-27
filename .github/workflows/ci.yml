@@ -51,6 +51,14 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Build MCP bundle
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+        run: npm run build:mcpb
+
+      - name: Check MCP bundle handshake
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+        run: node scripts/check-mcpb.js
+
       - name: Pack (dry run)
         run: npm pack --dry-run
 

@@ -1,0 +1,59 @@
+name: MCP Bundle
+
+# Builds quizlet-mcp.mcpb for a published GitHub release and attaches it to the release assets.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcpb-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  attach:
+    name: Attach quizlet-mcp.mcpb to release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Check release tag matches package.json version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "v$version" ]; then
+            echo "Release tag $TAG does not match package.json version v$version" >&2
+            exit 1
+          fi
+
+      - name: Build MCP bundle
+        run: npm run build:mcpb
+
+      - name: Check MCP bundle handshake
+        run: node scripts/check-mcpb.js
+
+      - name: Show bundle info
+        run: npx --yes @anthropic-ai/mcpb@2.1.2 info dist/quizlet-mcp.mcpb
+
+      - name: Attach bundle to GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/quizlet-mcp.mcpb --clobber
