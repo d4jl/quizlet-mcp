@@ -28,6 +28,7 @@ async function baseRuntime(t, clientOverrides = {}) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   const sessionStore = new MemorySessionStore({ v: 1, cookie: "qltj=x; qtkn=x", userAgent: "ua", securityToken: "x" });
   return {
+    mock: true,
     sessionStore,
     stateStore: new StateStore(path.join(dir, "state.json")),
     studyStore: new StudyStore(path.join(dir, "study.json")),

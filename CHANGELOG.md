@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Test isolation: in-process mock runtimes in the end-to-end tests now set `mock: true`, so `auth_logout` during `npm test` no longer clears the developer's real OS keyring session.
+
 ## [0.1.3] - 2026-12-27
 
 ### Fixed
